@@ -247,7 +247,7 @@ foreach ($form['fields'] as $key => [$label, $type, $required, $max]) {
 
     if ($type === 'consent') {
         $ok = $rawVal === true || in_array(strtolower((string) (is_scalar($rawVal) ? $rawVal : '')), ['on', '1', 'true', 'yes'], true);
-        if ($required && !$ok) $errors[] = 'Please accept the Privacy Policy to continue.';
+        if ($required && !$ok) $errors[$key] = 'Please accept the Privacy Policy to continue.';
         $values[$key] = $ok;
         continue;
     }
@@ -257,40 +257,45 @@ foreach ($form['fields'] as $key => [$label, $type, $required, $max]) {
     $val = $type === 'textarea' ? clean_multiline($rawVal) : clean_line($rawVal);
 
     if ($val === '') {
-        if ($required) $errors[] = $label . ' is required.';
+        if ($required) $errors[$key] = ($type === 'email' ? 'Please enter your email address.' : ($type === 'key' ? 'Please select an option.' : 'This field is required.'));
         $values[$key] = '';
         continue;
     }
     if (str_len($val) > $max) {
-        $errors[] = $label . ' must be at most ' . $max . ' characters.';
+        $errors[$key] = $label . ' must be at most ' . $max . ' characters.';
         continue;
     }
 
     switch ($type) {
         case 'email':
-            if (!filter_var($val, FILTER_VALIDATE_EMAIL)) $errors[] = 'Please enter a valid email address.';
+            if (!filter_var($val, FILTER_VALIDATE_EMAIL)) $errors[$key] = 'Please enter a valid email address.';
             break;
         case 'phone':
             $digits = preg_replace('/\D/', '', $val);
             if (!preg_match('~^[0-9+\s().\-/]+$~', $val) || strlen($digits) < 10 || strlen($digits) > 15) {
-                $errors[] = 'Please enter a valid phone number (10–15 digits).';
+                $errors[$key] = 'Please enter a valid phone number (10–15 digits).';
             }
             break;
         case 'name':
-            if (contains_link($val)) $errors[] = $label . ' must not contain links or web addresses.';
+            if (contains_link($val)) $errors[$key] = $label . ' must not contain links or web addresses.';
             break;
         case 'product':
-            if (contains_link($val)) $errors[] = 'Invalid product reference.';
+            if (contains_link($val)) $errors[$key] = 'Invalid product reference.';
             break;
         case 'key':
-            if (!isset($form['subjects'][$val])) $errors[] = 'Please select a valid topic.';
+            if (!isset($form['subjects'][$val])) $errors[$key] = 'Please select a valid topic.';
             break;
     }
     $values[$key] = $val;
 }
 
 if ($errors) {
-    fail(422, implode(' ', array_unique($errors)));
+    // Field-keyed so the page can show each message under its own field.
+    respond(422, [
+        'status'  => 'error',
+        'message' => 'Please check the highlighted fields.',
+        'fields'  => $errors,
+    ]);
 }
 
 /* ── 6. Build the emails ───────────────────────────────────────────── */

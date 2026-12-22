@@ -422,7 +422,7 @@
     <div class="quote-card">
       <p class="quote-card-title">Request a Quote</p>
       <div class="qform-success" id="quoteSuccess">Thank you &mdash; your request has been received. Our team will contact you shortly.</div>
-      <form class="qform" id="quoteForm" onsubmit="submitQuote(event)">
+      <form class="qform" id="quoteForm" novalidate onsubmit="submitQuote(event)">
         <input type="hidden" name="_form" value="quote">
         <input type="text" name="website" tabindex="-1" autocomplete="off" style="position:absolute; left:-9999px; width:1px; height:1px; opacity:0;" aria-hidden="true">
         <div><label for="qName">Full Name *</label><input type="text" id="qName" name="name" placeholder="Your name" required></div>
@@ -453,22 +453,11 @@
 
 <script>
   function submitQuote(e) {
-    e.preventDefault();
-    var form = document.getElementById('quoteForm');
-    var btn = form.querySelector('.qform-submit');
-    var originalLabel = btn.textContent;
-    btn.disabled = true;
-    btn.textContent = 'SENDING…';
-    gmSubmitForm(form)
-      .then(function() {
-        document.getElementById('quoteForm').style.display = 'none';
-        document.getElementById('quoteSuccess').classList.add('visible');
-      })
-      .catch(function(err) {
-        alert(err.message);
-        btn.disabled = false;
-        btn.textContent = originalLabel;
-      });
+    // Validation, inline field errors and sending: /form-submit.js
+    gmHandleSubmit(e, document.getElementById('quoteForm'), function (form) {
+      form.style.display = 'none';
+      document.getElementById('quoteSuccess').classList.add('visible');
+    });
   }
   function toggleNav() {
     document.getElementById('mob-nav').classList.toggle('open');

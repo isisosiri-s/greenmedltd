@@ -1052,7 +1052,7 @@
 
         <!-- Right: form -->
         <div class="anim-in" style="transition-delay:0.15s;">
-          <form id="enquiry-form" style="display:flex; flex-direction:column; gap:1.125rem;">
+          <form id="enquiry-form" data-gm-theme="dark" novalidate style="display:flex; flex-direction:column; gap:1.125rem;">
             <input type="hidden" name="_form" value="enquiry">
             <input type="text" name="website" tabindex="-1" autocomplete="off" style="position:absolute; left:-9999px; width:1px; height:1px; opacity:0;" aria-hidden="true">
             <div style="display:grid; grid-template-columns:1fr 1fr; gap:1rem;">
@@ -1150,23 +1150,9 @@
   <script src="/footer.js"></script>
   <script src="/form-submit.js"></script>
   <script>
-    document.getElementById('enquiry-form').addEventListener('submit', function (e) {
-      e.preventDefault();
-      var form = this;
-      var btn = form.querySelector('button[type="submit"]');
-      var originalLabel = btn.innerHTML;
-      btn.disabled = true;
-      btn.textContent = 'SENDING…';
-      gmSubmitForm(form)
-        .then(function () {
-          form.style.display = 'none';
-          document.getElementById('enquiry-success').style.display = 'block';
-        })
-        .catch(function (err) {
-          alert(err.message);
-          btn.disabled = false;
-          btn.innerHTML = originalLabel;
-        });
+    gmForm(document.getElementById('enquiry-form'), function (form) {
+      form.style.display = 'none';
+      document.getElementById('enquiry-success').style.display = 'block';
     });
   </script>
 <script src="/image-protect.js"></script>

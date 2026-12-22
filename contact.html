@@ -685,50 +685,12 @@
       document.getElementById('ham').classList.toggle('open');
     }
 
-    document.getElementById('contact-form').addEventListener('submit', function(e) {
-      e.preventDefault();
-
-      const name    = document.getElementById('fname').value.trim();
-      const email   = document.getElementById('femail').value.trim();
-      const subject = document.getElementById('fsubject').value;
-      const message = document.getElementById('fmessage').value.trim();
-      const consent = document.getElementById('gdpr-consent').checked;
-
-      const missing = [];
-      if (!name)    missing.push('Full Name');
-      if (!email)   missing.push('Email Address');
-      if (!subject) missing.push('Subject');
-      if (!message) missing.push('Message');
-      if (!consent) missing.push('Privacy Policy consent');
-
-      if (missing.length) {
-        alert('Please complete the following required fields:\n\n• ' + missing.join('\n• '));
-        return;
-      }
-
-      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-        alert('Please enter a valid email address.');
-        return;
-      }
-
-      const form = this;
-      const submitBtn = form.querySelector('.btn-submit');
-      const originalLabel = submitBtn.innerHTML;
-      submitBtn.disabled = true;
-      submitBtn.textContent = 'SENDING…';
-
-      gmSubmitForm(form)
-        .then(() => {
-          form.style.display = 'none';
-          const success = document.getElementById('success-msg');
-          success.style.display = 'block';
-          success.scrollIntoView({ behavior: 'smooth', block: 'center' });
-        })
-        .catch(err => {
-          alert(err.message);
-          submitBtn.disabled = false;
-          submitBtn.innerHTML = originalLabel;
-        });
+    // Validation, inline field errors and sending: /form-submit.js
+    gmForm(document.getElementById('contact-form'), function (form) {
+      form.style.display = 'none';
+      const success = document.getElementById('success-msg');
+      success.style.display = 'block';
+      success.scrollIntoView({ behavior: 'smooth', block: 'center' });
     });
   </script>
 
