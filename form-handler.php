@@ -44,6 +44,12 @@ const MESSAGES = [
         'check_fields' => 'Please check the highlighted fields.',
         'send_failed'  => 'Sorry — your message could not be sent right now. Please try again, or email us directly at support@greenmedltduk.com.',
         'verify'       => 'The security check failed. Please reload the page and try again.',
+        'file_count'   => 'You can attach up to {max} files.',
+        'file_size'    => 'Files must be {max} MB in total or less.',
+        'file_type'    => '“{name}” is not an allowed file type. Please use PDF, DOCX, XLSX, JPG or PNG.',
+        'file_unsafe'  => '“{name}” was rejected for security reasons (macros, scripts or embedded objects are not allowed).',
+        'file_encrypted' => '“{name}” is password-protected and cannot be accepted. Please send an unprotected copy.',
+        'file_upload'  => '“{name}” could not be uploaded. Please try again.',
     ],
     'ru' => [
         'unavailable'  => 'Форма временно недоступна. Пожалуйста, напишите нам на support@greenmedltduk.com.',
@@ -65,6 +71,12 @@ const MESSAGES = [
         'check_fields' => 'Пожалуйста, проверьте отмеченные поля.',
         'send_failed'  => 'Извините — сейчас не удалось отправить сообщение. Попробуйте ещё раз или напишите нам напрямую на support@greenmedltduk.com.',
         'verify'       => 'Проверка безопасности не пройдена. Пожалуйста, обновите страницу и попробуйте снова.',
+        'file_count'   => 'Можно прикрепить не более {max} файлов.',
+        'file_size'    => 'Общий размер файлов не должен превышать {max} МБ.',
+        'file_type'    => 'Файл «{name}» имеет недопустимый формат. Используйте PDF, DOCX, XLSX, JPG или PNG.',
+        'file_unsafe'  => 'Файл «{name}» отклонён по соображениям безопасности (макросы, скрипты и встроенные объекты не допускаются).',
+        'file_encrypted' => 'Файл «{name}» защищён паролем и не может быть принят. Пожалуйста, отправьте незащищённую копию.',
+        'file_upload'  => 'Не удалось загрузить файл «{name}». Пожалуйста, попробуйте снова.',
     ],
 ];
 
@@ -89,6 +101,7 @@ if (!is_file($configFile)) {
 require $configFile;
 require __DIR__ . '/mailer.php';
 require __DIR__ . '/mail-templates.php';
+require __DIR__ . '/upload-guard.php';
 
 /* ── 1. Method + CORS ──────────────────────────────────────────────── */
 
@@ -157,10 +170,20 @@ if (!rate_limit_allows($_SERVER['REMOTE_ADDR'] ?? '0.0.0.0')) {
     fail(429, t('rate'));
 }
 
-/* ── 3. Parse JSON body ────────────────────────────────────────────── */
+/* ── 3. Parse body: JSON, or multipart when the form carries files ─── */
 
-$raw = (string) file_get_contents('php://input', false, null, 0, 100000);
-$in  = json_decode($raw, true);
+$isMultipart = stripos($_SERVER['CONTENT_TYPE'] ?? '', 'multipart/form-data') === 0;
+if ($isMultipart) {
+    // Above post_max_size PHP silently drops the whole body.
+    if (!$_POST && !$_FILES && (int) ($_SERVER['CONTENT_LENGTH'] ?? 0) > 0) {
+        respond(413, ['status' => 'error', 'message' => t('check_fields'),
+                      'fields' => ['attachments' => t('file_size', ['{max}' => '10'])]]);
+    }
+    $in = $_POST;
+} else {
+    $raw = (string) file_get_contents('php://input', false, null, 0, 100000);
+    $in  = json_decode($raw, true);
+}
 if (!is_array($in)) {
     fail(400, t('invalid'));
 }
@@ -386,6 +409,12 @@ foreach ($form['fields'] as $key => [$label, $type, $required, $max]) {
     $values[$key] = $val;
 }
 
+$attachments = [];
+if ($formKey === 'proposal' && $isMultipart && isset($_FILES['attachments'])) {
+    [$attachments, $fileError] = gm_check_uploads($_FILES['attachments']);
+    if ($fileError !== '') $errors['attachments'] = $fileError;
+}
+
 if ($errors) {
     // Field-keyed so the page can show each message under its own field.
     respond(422, [
@@ -415,6 +444,9 @@ foreach ($form['fields'] as $key => [$label, $type]) {
     $fieldRows[$label] = $v;
 }
 $fieldRows['Privacy consent'] = 'Given';
+if ($attachments) {
+    $fieldRows['Attachments'] = implode(', ', array_map(fn($a) => $a['name'] . ' (' . gm_human_size($a['size']) . ')', $attachments));
+}
 if ($LANG === 'ru') $fieldRows['Site language'] = 'Russian (/ru)';
 
 $data = [
@@ -442,7 +474,8 @@ $teamSent = smtp_send(
     defined('MAIL_TEAM_TO_NAME') ? MAIL_TEAM_TO_NAME : '',
     $subjectLabel . ' — ' . $name,
     $teamFn($data),
-    $email                                  // Reply-To = the visitor
+    $email,                                 // Reply-To = the visitor
+    $attachments                            // proposal files (checked by upload-guard.php)
 );
 
 if (!$teamSent) {

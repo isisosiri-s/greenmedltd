@@ -705,6 +705,11 @@
               <label class="f-label" for="fbrief">Описание проекта *</label>
               <textarea id="fbrief" name="brief" class="f-input" rows="5" placeholder="Опишите требования к лаборатории, имеющуюся инфраструктуру, конкретные задачи или любой другой контекст, который поможет нам понять ваш проект..." style="resize:vertical; font-family:'IBM Plex Sans',sans-serif; font-weight:300;" required></textarea>
             </div>
+            <div class="f-group">
+              <label class="f-label" for="fattach">Вложения (необязательно)</label>
+              <input type="file" id="fattach" name="attachments[]" multiple accept=".pdf,.docx,.xlsx,.jpg,.jpeg,.png"
+                data-gm-files data-max-files="3" data-max-total-mb="10" data-hint="PDF, DOCX, XLSX, JPG или PNG · до 3 файлов, всего до 10 МБ">
+            </div>
           </div>
 
           <!-- Consent ────────────────────────────────────────── -->

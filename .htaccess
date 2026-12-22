@@ -25,7 +25,7 @@ RewriteRule \.(png|jpe?g|gif|webp|svg)$ - [F,NC]
 </IfModule>
 
 # Mail system: secrets, includes, logs and counters are never served
-<FilesMatch "^(mail-config(\.example)?\.php|mailer\.php|mail-templates\.php|mail-errors\.log|rate-limit\.json|.*\.log)$">
+<FilesMatch "^(mail-config(\.example)?\.php|mailer\.php|mail-templates\.php|upload-guard\.php|mail-errors\.log|rate-limit\.json|.*\.log)$">
   <IfModule mod_authz_core.c>
     Require all denied
   </IfModule>

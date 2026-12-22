@@ -139,6 +139,17 @@ function mail_build_message(string $to, string $to_name, string $subject, string
     return implode("\r\n", $headers) . "\r\n\r\n" . $body;
 }
 
+/** fwrite() on TLS sockets may write only part of a large buffer (attachments). */
+function smtp_write_all($sock, string $data): bool {
+    $len = strlen($data);
+    for ($done = 0; $done < $len; ) {
+        $n = @fwrite($sock, $done === 0 ? $data : substr($data, $done, 1048576));
+        if ($n === false || $n === 0) return false;
+        $done += $n;
+    }
+    return true;
+}
+
 /**
  * One SMTP session. Returns [true, ''] or [false, stage, reply].
  */
@@ -173,7 +184,7 @@ function smtp_attempt(string $to, string $message): array {
         return $data;
     };
     $cmd = function (?string $line, string $code) use ($sock, $read): array {
-        if ($line !== null) fwrite($sock, $line . "\r\n");
+        if ($line !== null && !smtp_write_all($sock, $line . "\r\n")) return [false, 'write failed / connection closed'];
         $resp = $read();
         return [strncmp($resp, $code, 3) === 0, $resp];
     };

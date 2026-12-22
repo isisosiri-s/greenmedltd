@@ -668,6 +668,11 @@
               <label class="f-label" for="fbrief">Project Brief *</label>
               <textarea id="fbrief" name="brief" class="f-input" rows="5" placeholder="Describe your laboratory requirements, existing infrastructure, specific challenges, or any other context that would help us understand your project..." style="resize:vertical; font-family:'IBM Plex Sans',sans-serif; font-weight:300;" required></textarea>
             </div>
+            <div class="f-group">
+              <label class="f-label" for="fattach">Attachments (optional)</label>
+              <input type="file" id="fattach" name="attachments[]" multiple accept=".pdf,.docx,.xlsx,.jpg,.jpeg,.png"
+                data-gm-files data-max-files="3" data-max-total-mb="10" data-hint="PDF, DOCX, XLSX, JPG or PNG · up to 3 files, 10 MB in total">
+            </div>
           </div>
 
           <!-- Consent ────────────────────────────────────────── -->

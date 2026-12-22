@@ -284,13 +284,19 @@
       });
     }
     function add(files) {
+      var exts = allowedExts(input), rejected = '';
       Array.prototype.forEach.call(files, function (f) {
+        var name = f.name.toLowerCase();
+        if (exts.length && !exts.some(function (x) { return name.slice(-x.length) === x; })) {
+          rejected = rejected || fmt(MSG.fileType, { name: f.name });
+          return; // never keep a disallowed file in the list
+        }
         var dup = input._gmList.some(function (x) { return x.name === f.name && x.size === f.size; });
         if (!dup) input._gmList.push(f);
       });
       sync();
       clearField(input);
-      var msg = checkFiles(input);
+      var msg = rejected || checkFiles(input);
       if (msg) markField(input, msg);
     }
 
