@@ -124,7 +124,7 @@ function composeMeta(lead, tail) {
 }
 
 function metaDesc(p) {
-  const lead = `${p.name} — ${p.sub}. Catalog: ${fullCatalog(p)}. Brand: ${p.brand}.`;
+  const lead = `${p.name} — ${p.sub}. Catalog: ${fullCatalog(p)}.`;
   return composeMeta(lead, ' Laboratory supply from Green Med Ltd.');
 }
 
