@@ -27,6 +27,12 @@ define('MAIL_TEAM_TO_NAME', 'Green Med Support');
 define('SITE_URL',       'https://www.greenmedltduk.com');
 define('MAIL_LOGO_URL',  'https://www.greenmedltduk.com/logo_email.png');
 
+// ── Cloudflare Turnstile (optional bot check) ───────────────────────
+// Leave empty to disable. To enable, create a widget in the Cloudflare
+// dashboard, put its SECRET key here and its SITE key in form-submit.js
+// (TURNSTILE_SITE_KEY). Both must be set, or neither.
+define('TURNSTILE_SECRET_KEY', '');
+
 // Origins allowed to POST to form-handler.php (CORS).
 define('ALLOWED_ORIGINS', [
     'https://www.greenmedltduk.com',

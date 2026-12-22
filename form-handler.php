@@ -43,6 +43,7 @@ const MESSAGES = [
         'consent'      => 'Please accept the Privacy Policy to continue.',
         'check_fields' => 'Please check the highlighted fields.',
         'send_failed'  => 'Sorry — your message could not be sent right now. Please try again, or email us directly at support@greenmedltduk.com.',
+        'verify'       => 'The security check failed. Please reload the page and try again.',
     ],
     'ru' => [
         'unavailable'  => 'Форма временно недоступна. Пожалуйста, напишите нам на support@greenmedltduk.com.',
@@ -63,6 +64,7 @@ const MESSAGES = [
         'consent'      => 'Пожалуйста, примите Политику конфиденциальности, чтобы продолжить.',
         'check_fields' => 'Пожалуйста, проверьте отмеченные поля.',
         'send_failed'  => 'Извините — сейчас не удалось отправить сообщение. Попробуйте ещё раз или напишите нам напрямую на support@greenmedltduk.com.',
+        'verify'       => 'Проверка безопасности не пройдена. Пожалуйста, обновите страницу и попробуйте снова.',
     ],
 ];
 
@@ -166,6 +168,50 @@ if (!is_array($in)) {
 // Honeypot: invisible field, only bots fill it. Pretend success, send nothing.
 if (!empty($in['website'])) {
     respond(200, ['status' => 'success']);
+}
+
+// Time trap: form-submit.js reports how long the page was open before
+// sending. Under 3 s is a bot — pretend success, send nothing. (Missing
+// value is allowed so a stale cached script never drops a real message.)
+$elapsed = $in['_elapsed'] ?? null;
+if (is_scalar($elapsed) && is_numeric($elapsed) && (int) $elapsed >= 0 && (int) $elapsed < 3000) {
+    respond(200, ['status' => 'success']);
+}
+
+/**
+ * Cloudflare Turnstile — active only when TURNSTILE_SECRET_KEY is set in
+ * mail-config.php. If Cloudflare cannot be reached the request is let
+ * through (and logged), so an outage there never blocks real visitors.
+ */
+function turnstile_passes(string $token, string $ip): bool {
+    if (!defined('TURNSTILE_SECRET_KEY') || TURNSTILE_SECRET_KEY === '') return true;
+    if ($token === '') return false;
+
+    $url  = 'https://challenges.cloudflare.com/turnstile/v0/siteverify';
+    $body = http_build_query(['secret' => TURNSTILE_SECRET_KEY, 'response' => $token, 'remoteip' => $ip]);
+    $res  = false;
+    if (function_exists('curl_init')) {
+        $ch = curl_init($url);
+        curl_setopt_array($ch, [CURLOPT_POST => true, CURLOPT_POSTFIELDS => $body, CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 8]);
+        $res = curl_exec($ch);
+        curl_close($ch);
+    } else {
+        $res = @file_get_contents($url, false, stream_context_create(['http' => [
+            'method' => 'POST', 'timeout' => 8, 'content' => $body,
+            'header' => "Content-Type: application/x-www-form-urlencoded\r\n",
+        ]]));
+    }
+    if ($res === false || $res === '') {
+        mail_log_error('-', 'turnstile', 'siteverify unreachable — request allowed');
+        return true;
+    }
+    $j = json_decode((string) $res, true);
+    return !empty($j['success']);
+}
+
+$tsToken = is_string($in['cf-turnstile-response'] ?? null) ? $in['cf-turnstile-response'] : '';
+if (!turnstile_passes($tsToken, $_SERVER['REMOTE_ADDR'] ?? '')) {
+    fail(400, t('verify'));
 }
 
 /* ── 4. Form definitions ───────────────────────────────────────────── */
