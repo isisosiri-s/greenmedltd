@@ -6,6 +6,29 @@ AddDefaultCharset UTF-8
 <FilesMatch "\.html$">
   Header set Cache-Control "no-cache, must-revalidate"
 </FilesMatch>
+
+# Security headers
+# HSTS: browsers use HTTPS only for this host for a year (subdomains such as
+# mail./cpanel. deliberately not included).
+Header always set Strict-Transport-Security "max-age=31536000"
+Header always set X-Content-Type-Options "nosniff"
+Header always set X-Frame-Options "SAMEORIGIN"
+Header always set Referrer-Policy "strict-origin-when-cross-origin"
+Header always set Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=(), usb=(), magnetometer=(), gyroscope=(), accelerometer=()"
+# Narrow CSP that does not restrict scripts/styles (GA, Clarity, Maps, Fonts keep working):
+# no framing by other sites, no <base>/plugin injection, forms post only to us, upgrade http links.
+Header always set Content-Security-Policy "frame-ancestors 'self'; base-uri 'self'; object-src 'none'; form-action 'self'; upgrade-insecure-requests"
+</IfModule>
+
+# Canonical host: https://www.greenmedltduk.com (single 301 hop).
+# Only http:// and the bare domain are redirected; ACME/AutoSSL validation and the email logo are left alone.
+<IfModule mod_rewrite.c>
+RewriteEngine On
+RewriteCond %{REQUEST_URI} !^/\.well-known/ [NC]
+RewriteCond %{REQUEST_URI} !^/logo_email\.png$ [NC]
+RewriteCond %{HTTPS} !=on [OR]
+RewriteCond %{HTTP_HOST} ^greenmedltduk\.com$ [NC]
+RewriteRule ^ https://www.greenmedltduk.com%{REQUEST_URI} [R=301,L,NE]
 </IfModule>
 
 # Temporarily disable the Russian (/ru) section — return 404 for all pages under it
