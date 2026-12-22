@@ -30,6 +30,15 @@ function e($v): string {
     return htmlspecialchars((string) $v, ENT_QUOTES | ENT_HTML5, 'UTF-8');
 }
 
+/**
+ * Locale-independent uppercase. CSS text-transform follows the mail client's
+ * language, so Turkish clients turned "i" into "İ" (WEBSİTE). Uppercasing
+ * here always maps i → I.
+ */
+function up(string $v): string {
+    return mb_strtoupper($v, 'UTF-8');
+}
+
 function e_multiline(string $v): string {
     return nl2br(e($v), false);
 }
@@ -42,7 +51,7 @@ function gm_email_layout(string $preheader, string $inner): string {
     $siteLabel = e(preg_replace('#^https?://#', '', SITE_URL));
     $year = date('Y');
     $fb = GM_FONT_BODY; $fm = GM_FONT_MONO;
-    $company = e(GM_COMPANY_NAME); $address = e(GM_COMPANY_ADDRESS);
+    $company = e(GM_COMPANY_NAME); $companyUp = e(up(GM_COMPANY_NAME)); $address = e(GM_COMPANY_ADDRESS);
 
     return <<<HTML
 <!DOCTYPE html>
@@ -69,12 +78,12 @@ function gm_email_layout(string $preheader, string $inner): string {
   }
 </style>
 </head>
-<body style="margin:0; padding:0; background-color:#F7F8F2;">
+<body lang="en" dir="ltr" style="margin:0; padding:0; background-color:#F7F8F2;">
 <div style="display:none; max-height:0; overflow:hidden; opacity:0; mso-hide:all;">{$preheader}&#8202;&zwnj;&nbsp;&#8202;&zwnj;&nbsp;&#8202;&zwnj;&nbsp;</div>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#F7F8F2;">
   <tr>
     <td align="center" style="padding:32px 12px;">
-      <table role="presentation" class="gm-container" width="600" cellpadding="0" cellspacing="0" border="0" style="width:600px; max-width:600px; background-color:#FFFFFF; border:1px solid #E8E8E8; border-top:4px solid #619A18;">
+      <table role="presentation" lang="en" dir="ltr" class="gm-container" width="600" cellpadding="0" cellspacing="0" border="0" style="width:600px; max-width:600px; background-color:#FFFFFF; border:1px solid #E8E8E8; border-top:4px solid #619A18;">
         <!-- Header / logo -->
         <tr>
           <td class="gm-pad" style="padding:32px 40px 24px 40px; border-bottom:1px solid #E8E8E8;">
@@ -92,7 +101,7 @@ function gm_email_layout(string $preheader, string $inner): string {
         <!-- Footer -->
         <tr>
           <td class="gm-pad" style="padding:28px 40px; background-color:#111111; font-family:{$fb}; font-size:12px; line-height:20px; color:#8A8A8A;">
-            <p style="margin:0 0 4px 0; font-family:{$fm}; font-size:11px; letter-spacing:1.5px; text-transform:uppercase; color:#A5CC48;">{$company}</p>
+            <p style="margin:0 0 4px 0; font-family:{$fm}; font-size:11px; letter-spacing:1.5px; color:#A5CC48;">{$companyUp}</p>
             <p style="margin:0 0 4px 0; color:#BDBDBD;">{$address}</p>
             <p style="margin:0;"><a href="{$site}" target="_blank" style="color:#FFFFFF; text-decoration:none;">{$siteLabel}</a></p>
             <p style="margin:16px 0 0 0; font-size:11px; color:#6B6B6B;">&copy; {$year} {$company} All rights reserved.</p>
@@ -110,8 +119,8 @@ HTML;
 /** Small uppercase kicker + big condensed heading. */
 function gm_email_heading(string $kicker, string $title): string {
     $fm = GM_FONT_MONO; $fd = GM_FONT_DISPLAY;
-    return '<p style="margin:0 0 10px 0; font-family:' . $fm . '; font-size:11px; letter-spacing:2px; text-transform:uppercase; color:' . GM_GREEN_DARK . ';">' . e($kicker) . '</p>'
-         . '<h1 class="gm-h1" style="margin:0 0 20px 0; font-family:' . $fd . '; font-size:34px; line-height:38px; font-weight:700; letter-spacing:-0.5px; text-transform:uppercase; color:' . GM_INK . ';">' . e($title) . '</h1>';
+    return '<p style="margin:0 0 10px 0; font-family:' . $fm . '; font-size:11px; letter-spacing:2px; color:' . GM_GREEN_DARK . ';">' . e(up($kicker)) . '</p>'
+         . '<h1 class="gm-h1" style="margin:0 0 20px 0; font-family:' . $fd . '; font-size:34px; line-height:38px; font-weight:700; font-style:normal; letter-spacing:-0.5px; color:' . GM_INK . ';">' . e(up($title)) . '</h1>';
 }
 
 /** Light status card. $rows = [label => value] (plain text, escaped here). */
@@ -119,11 +128,11 @@ function gm_email_status_card(string $status, string $text, array $rows = []): s
     $fm = GM_FONT_MONO;
     $html = '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:8px 0 24px 0; background-color:' . GM_TINT . '; border-left:4px solid ' . GM_GREEN . '; border-radius:6px;">'
           . '<tr><td style="padding:20px 24px;">'
-          . '<p style="margin:0 0 6px 0; font-family:' . $fm . '; font-size:11px; letter-spacing:1.5px; text-transform:uppercase; color:' . GM_GREEN_DARK . ';">&#9679;&nbsp; ' . e($status) . '</p>'
+          . '<p style="margin:0 0 6px 0; font-family:' . $fm . '; font-size:11px; letter-spacing:1.5px; color:' . GM_GREEN_DARK . ';">&#9679;&nbsp; ' . e(up($status)) . '</p>'
           . '<p style="margin:0; font-size:15px; line-height:24px; color:' . GM_GREEN_DEEP . ';">' . e($text) . '</p>';
     foreach ($rows as $label => $value) {
         if ($value === '' || $value === null) continue;
-        $html .= '<p style="margin:12px 0 0 0; font-size:13px; line-height:20px; color:' . GM_TEXT . ';"><span style="font-family:' . $fm . '; font-size:11px; letter-spacing:1px; text-transform:uppercase; color:' . GM_MUTED . ';">' . e($label) . '</span><br><strong style="color:' . GM_INK . '; font-weight:600;">' . e($value) . '</strong></p>';
+        $html .= '<p style="margin:12px 0 0 0; font-size:13px; line-height:20px; color:' . GM_TEXT . ';"><span style="font-family:' . $fm . '; font-size:11px; letter-spacing:1px; color:' . GM_MUTED . ';">' . e(up($label)) . '</span><br><strong style="color:' . GM_INK . '; font-weight:600;">' . e($value) . '</strong></p>';
     }
     return $html . '</td></tr></table>';
 }
@@ -136,7 +145,7 @@ function gm_email_field_table(array $fields): string {
         if (is_array($value)) $value = implode(', ', $value);
         if ($value === '' || $value === null) continue;
         $html .= '<tr class="gm-row">'
-               . '<td class="gm-label" width="170" valign="top" style="width:170px; padding:12px 16px 12px 0; border-bottom:1px solid ' . GM_RULE . '; font-family:' . $fm . '; font-size:11px; line-height:20px; letter-spacing:1px; text-transform:uppercase; color:' . GM_MUTED . ';">' . e($label) . '</td>'
+               . '<td class="gm-label" width="170" valign="top" style="width:170px; padding:12px 16px 12px 0; border-bottom:1px solid ' . GM_RULE . '; font-family:' . $fm . '; font-size:11px; line-height:20px; letter-spacing:1px; color:' . GM_MUTED . ';">' . e(up($label)) . '</td>'
                . '<td valign="top" style="padding:12px 0; border-bottom:1px solid ' . GM_RULE . '; font-size:15px; line-height:22px; color:' . GM_INK . ';">' . e($value) . '</td>'
                . '</tr>';
     }
@@ -146,14 +155,14 @@ function gm_email_field_table(array $fields): string {
 function gm_email_message_block(string $label, string $text): string {
     if ($text === '') return '';
     $fm = GM_FONT_MONO;
-    return '<p style="margin:0 0 8px 0; font-family:' . $fm . '; font-size:11px; letter-spacing:1px; text-transform:uppercase; color:' . GM_MUTED . ';">' . e($label) . '</p>'
+    return '<p style="margin:0 0 8px 0; font-family:' . $fm . '; font-size:11px; letter-spacing:1px; color:' . GM_MUTED . ';">' . e(up($label)) . '</p>'
          . '<div style="margin:0 0 28px 0; padding:18px 20px; background-color:' . GM_BG . '; border:1px solid ' . GM_RULE . '; border-radius:6px; font-size:15px; line-height:25px; color:' . GM_INK . ';">' . e_multiline($text) . '</div>';
 }
 
 function gm_email_button(string $href, string $label): string {
     return '<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 20px 0;"><tr>'
          . '<td style="background-color:' . GM_GREEN . '; border-radius:4px;">'
-         . '<a href="' . e($href) . '" style="display:inline-block; padding:13px 26px; font-family:' . GM_FONT_DISPLAY . '; font-size:15px; font-weight:700; letter-spacing:1.5px; text-transform:uppercase; color:#FFFFFF; text-decoration:none;">' . e($label) . '</a>'
+         . '<a href="' . e($href) . '" style="display:inline-block; padding:13px 26px; font-family:' . GM_FONT_DISPLAY . '; font-size:15px; font-weight:700; letter-spacing:1.5px; color:#FFFFFF; text-decoration:none;">' . e(up($label)) . '</a>'
          . '</td></tr></table>';
 }
 
