@@ -537,11 +537,11 @@
             <label class="f-label" for="fsubject">Subject *</label>
             <select id="fsubject" name="subject" class="f-input" required>
               <option value="" disabled selected>Select a topic</option>
-              <option>General Enquiry</option>
-              <option>Product Information</option>
-              <option>Technical Support</option>
-              <option>Partnership / Distribution</option>
-              <option>Other</option>
+              <option value="general">General Enquiry</option>
+              <option value="product">Product Information</option>
+              <option value="technical">Technical Support</option>
+              <option value="partnership">Partnership / Distribution</option>
+              <option value="other">Other</option>
             </select>
           </div>
 
@@ -675,6 +675,7 @@
 
   <!-- ── Footer ────────────────────────────────────────────────── -->
   <script src="/footer.js"></script>
+  <script src="/form-submit.js"></script>
 <script src="/image-protect.js"></script>
 <script src="/address.js"></script>
 
@@ -716,17 +717,15 @@
       submitBtn.disabled = true;
       submitBtn.textContent = 'SENDING…';
 
-      fetch('/form-handler.php', { method: 'POST', body: new FormData(form) })
-        .then(res => res.json().catch(() => ({ ok: false })))
-        .then(data => {
-          if (!data.ok) throw new Error(data.error || 'Send failed');
+      gmSubmitForm(form)
+        .then(() => {
           form.style.display = 'none';
           const success = document.getElementById('success-msg');
           success.style.display = 'block';
           success.scrollIntoView({ behavior: 'smooth', block: 'center' });
         })
-        .catch(() => {
-          alert('Sorry — your message could not be sent. Please email us directly at support@greenmedltduk.com.');
+        .catch(err => {
+          alert(err.message);
           submitBtn.disabled = false;
           submitBtn.innerHTML = originalLabel;
         });

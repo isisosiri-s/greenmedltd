@@ -1052,31 +1052,33 @@
 
         <!-- Right: form -->
         <div class="anim-in" style="transition-delay:0.15s;">
-          <form style="display:flex; flex-direction:column; gap:1.125rem;" onsubmit="return false;">
+          <form id="enquiry-form" style="display:flex; flex-direction:column; gap:1.125rem;">
+            <input type="hidden" name="_form" value="enquiry">
+            <input type="text" name="website" tabindex="-1" autocomplete="off" style="position:absolute; left:-9999px; width:1px; height:1px; opacity:0;" aria-hidden="true">
             <div style="display:grid; grid-template-columns:1fr 1fr; gap:1rem;">
               <div>
-                <label class="f-label">FIRST NAME</label>
-                <input type="text" class="f-input" placeholder="John">
+                <label class="f-label" for="enq-first">FIRST NAME</label>
+                <input type="text" id="enq-first" name="first_name" class="f-input" placeholder="John" maxlength="100" autocomplete="given-name" required>
               </div>
               <div>
-                <label class="f-label">LAST NAME</label>
-                <input type="text" class="f-input" placeholder="Smith">
+                <label class="f-label" for="enq-last">LAST NAME</label>
+                <input type="text" id="enq-last" name="last_name" class="f-input" placeholder="Smith" maxlength="100" autocomplete="family-name">
               </div>
             </div>
 
             <div>
-              <label class="f-label">ORGANISATION</label>
-              <input type="text" class="f-input" placeholder="Ministry of Health">
+              <label class="f-label" for="enq-org">ORGANISATION</label>
+              <input type="text" id="enq-org" name="organisation" class="f-input" placeholder="Ministry of Health" maxlength="150" autocomplete="organization">
             </div>
 
             <div>
-              <label class="f-label">EMAIL ADDRESS</label>
-              <input type="email" class="f-input" placeholder="name@organisation.com">
+              <label class="f-label" for="enq-email">EMAIL ADDRESS</label>
+              <input type="email" id="enq-email" name="email" class="f-input" placeholder="name@organisation.com" autocomplete="email" required>
             </div>
 
             <div>
-              <label class="f-label">COUNTRY / REGION</label>
-              <select class="f-input">
+              <label class="f-label" for="enq-country">COUNTRY / REGION</label>
+              <select id="enq-country" name="country" class="f-input">
                 <option value="" disabled selected>Select country or region</option>
                 <option>Afghanistan</option><option>Albania</option><option>Algeria</option><option>Angola</option><option>Argentina</option><option>Armenia</option><option>Australia</option><option>Austria</option><option>Azerbaijan</option>
                 <option>Bahrain</option><option>Bangladesh</option><option>Belarus</option><option>Belgium</option><option>Bolivia</option><option>Bosnia and Herzegovina</option><option>Brazil</option><option>Bulgaria</option>
@@ -1107,8 +1109,8 @@
             </div>
 
             <div>
-              <label class="f-label">PROJECT BRIEF</label>
-              <textarea rows="4" class="f-input" placeholder="Describe your laboratory requirements, location, and timeline..." style="resize:vertical; font-family:'IBM Plex Sans',sans-serif; font-weight:300;"></textarea>
+              <label class="f-label" for="enq-brief">PROJECT BRIEF</label>
+              <textarea id="enq-brief" name="brief" rows="4" class="f-input" maxlength="5000" required placeholder="Describe your laboratory requirements, location, and timeline..." style="resize:vertical; font-family:'IBM Plex Sans',sans-serif; font-weight:300;"></textarea>
             </div>
 
             <div style="display:flex; align-items:flex-start; gap:0.75rem;">
@@ -1127,6 +1129,13 @@
               </svg>
             </button>
           </form>
+          <div id="enquiry-success" role="status" aria-live="polite" style="display:none; padding:3rem 2rem; background:rgba(255,255,255,0.07); border:1px solid rgba(255,255,255,0.12); text-align:center;">
+            <div style="width:56px; height:56px; background:rgba(165,204,72,0.14); border:1px solid rgba(165,204,72,0.45); border-radius:50%; display:flex; align-items:center; justify-content:center; margin:0 auto 1.5rem;">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 13l4 4L19 7" stroke="#A5CC48" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </div>
+            <div style="font-family:'Barlow Condensed',sans-serif; font-weight:700; font-size:1.75rem; text-transform:uppercase; color:#F7F8F2; margin-bottom:0.75rem;">Enquiry Sent</div>
+            <p style="font-size:0.9375rem; color:rgba(247,248,242,0.72); max-width:400px; margin:0 auto; line-height:1.75;">Thank you for reaching out. A confirmation has been sent to your inbox and a member of our team will be in touch shortly.</p>
+          </div>
         </div>
 
       </div>
@@ -1139,6 +1148,27 @@
   </main>
 
   <script src="/footer.js"></script>
+  <script src="/form-submit.js"></script>
+  <script>
+    document.getElementById('enquiry-form').addEventListener('submit', function (e) {
+      e.preventDefault();
+      var form = this;
+      var btn = form.querySelector('button[type="submit"]');
+      var originalLabel = btn.innerHTML;
+      btn.disabled = true;
+      btn.textContent = 'SENDING…';
+      gmSubmitForm(form)
+        .then(function () {
+          form.style.display = 'none';
+          document.getElementById('enquiry-success').style.display = 'block';
+        })
+        .catch(function (err) {
+          alert(err.message);
+          btn.disabled = false;
+          btn.innerHTML = originalLabel;
+        });
+    });
+  </script>
 <script src="/image-protect.js"></script>
 <script src="/address.js"></script>
 

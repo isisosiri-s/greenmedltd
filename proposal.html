@@ -790,6 +790,7 @@
   </main>
 
   <script src="/footer.js"></script>
+  <script src="/form-submit.js"></script>
 <script src="/image-protect.js"></script>
 
   <script>
@@ -830,17 +831,15 @@
       submitBtn.disabled = true;
       submitBtn.textContent = 'SENDING…';
 
-      fetch('/form-handler.php', { method: 'POST', body: new FormData(form) })
-        .then(res => res.json().catch(() => ({ ok: false })))
-        .then(data => {
-          if (!data.ok) throw new Error(data.error || 'Send failed');
+      gmSubmitForm(form)
+        .then(() => {
           form.style.display = 'none';
           const success = document.getElementById('success-msg');
           success.style.display = 'block';
           success.scrollIntoView({ behavior: 'smooth', block: 'center' });
         })
-        .catch(() => {
-          alert('Sorry — your proposal could not be sent. Please email us directly at support@greenmedltduk.com.');
+        .catch(err => {
+          alert(err.message);
           submitBtn.disabled = false;
           submitBtn.innerHTML = originalLabel;
         });

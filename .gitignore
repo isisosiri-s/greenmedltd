@@ -15,3 +15,10 @@ products/Morfology Lab Product List Moby.xlsx
 
 # SMTP credentials — real secret, uploaded to hosting manually via FTP only
 smtp-config.php
+
+# Mail system — real SMTP password, uploaded to hosting manually via FTP only
+mail-config.php
+# Mail error log and rate-limit counter (fallback private folder)
+mail-errors.log
+rate-limit.json
+private/

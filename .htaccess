@@ -19,5 +19,22 @@ RewriteRule ^ru(/.*)?$ - [R=404,NC,L]
 RewriteEngine On
 RewriteCond %{HTTP_REFERER} !^$
 RewriteCond %{HTTP_REFERER} !^https?://(www\.)?greenmedltduk\.com [NC]
+# The email logo is loaded by webmail clients (Outlook/Yahoo send their own Referer)
+RewriteCond %{REQUEST_URI} !^/logo_email\.png$ [NC]
 RewriteRule \.(png|jpe?g|gif|webp|svg)$ - [F,NC]
+</IfModule>
+
+# Mail system: secrets, includes, logs and counters are never served
+<FilesMatch "^(mail-config(\.example)?\.php|mailer\.php|mail-templates\.php|mail-errors\.log|rate-limit\.json|.*\.log)$">
+  <IfModule mod_authz_core.c>
+    Require all denied
+  </IfModule>
+  <IfModule !mod_authz_core.c>
+    Order allow,deny
+    Deny from all
+  </IfModule>
+</FilesMatch>
+<IfModule mod_rewrite.c>
+RewriteEngine On
+RewriteRule ^private(/.*)?$ - [F,NC,L]
 </IfModule>

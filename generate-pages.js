@@ -644,6 +644,7 @@ ${hasSpecs ? `      <div class="specs-section">
 </main>
 
 <script src="/footer.js"><\/script>
+<script src="/form-submit.js"><\/script>
 <script src="/image-protect.js"><\/script>
 
 <script>
@@ -654,15 +655,13 @@ ${hasSpecs ? `      <div class="specs-section">
     var originalLabel = btn.textContent;
     btn.disabled = true;
     btn.textContent = 'SENDING…';
-    fetch('/form-handler.php', { method: 'POST', body: new FormData(form) })
-      .then(function(res) { return res.json().catch(function () { return { ok: false }; }); })
-      .then(function(data) {
-        if (!data.ok) throw new Error(data.error || 'Send failed');
+    gmSubmitForm(form)
+      .then(function() {
         document.getElementById('quoteForm').style.display = 'none';
         document.getElementById('quoteSuccess').classList.add('visible');
       })
-      .catch(function() {
-        alert('Sorry — your request could not be sent. Please email us directly at support@greenmedltduk.com.');
+      .catch(function(err) {
+        alert(err.message);
         btn.disabled = false;
         btn.textContent = originalLabel;
       });

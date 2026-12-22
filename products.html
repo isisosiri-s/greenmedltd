@@ -856,6 +856,8 @@
           </div>
 
           <form class="qform" id="quoteForm" onsubmit="submitQuote(event)">
+            <input type="hidden" name="_form" value="quote">
+            <input type="text" name="website" tabindex="-1" autocomplete="off" style="position:absolute; left:-9999px; width:1px; height:1px; opacity:0;" aria-hidden="true">
             <div>
               <label for="qName">Full Name *</label>
               <input type="text" id="qName" name="name" placeholder="Your name" required>
@@ -899,6 +901,7 @@
 
   <!-- ── Footer ─────────────────────────────────────────── -->
   <script src="/footer.js"></script>
+  <script src="/form-submit.js"></script>
 <script src="/image-protect.js"></script>
 
   <script>
@@ -1276,21 +1279,21 @@
 
     function submitQuote(e) {
       e.preventDefault();
-      // Compose mailto — replace with Formspree/Netlify Forms if backend available
-      const name    = document.getElementById("qName").value;
-      const email   = document.getElementById("qEmail").value;
-      const company = document.getElementById("qCompany").value;
-      const phone   = document.getElementById("qPhone").value;
-      const product = document.getElementById("qProduct").value;
-      const message = document.getElementById("qMessage").value;
-
-      const body = encodeURIComponent(
-        `Product: ${product}\nName: ${name}\nCompany: ${company}\nPhone: ${phone}\n\n${message}`
-      );
-      window.location.href = `mailto:support@greenmedltduk.com?subject=Quote Request — ${encodeURIComponent(product)}&body=${body}`;
-
-      document.getElementById("quoteForm").style.display = "none";
-      document.getElementById("quoteSuccess").classList.add("visible");
+      const form = document.getElementById("quoteForm");
+      const btn = form.querySelector(".qform-submit");
+      const originalLabel = btn.textContent;
+      btn.disabled = true;
+      btn.textContent = "SENDING…";
+      gmSubmitForm(form)
+        .then(() => {
+          form.style.display = "none";
+          document.getElementById("quoteSuccess").classList.add("visible");
+        })
+        .catch(err => alert(err.message))
+        .finally(() => {
+          btn.disabled = false;
+          btn.textContent = originalLabel;
+        });
     }
 
     function closePanel() {

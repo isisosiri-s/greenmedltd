@@ -24,6 +24,10 @@ jobs:
             **/.git*/**
             **/node_modules/**
             smtp-config.php
+            mail-config.php
+            mail-errors.log
+            rate-limit.json
+            private/**
             **/temporary screenshots/**
             **/temporary screenshots/**/**
             CLAUDE.md

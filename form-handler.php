@@ -1,89 +1,354 @@
 <?php
 /**
- * Receives POST submissions from the Contact, Proposal, and per-product
- * quote-request forms (English and Russian versions) and emails them to
- * the GREEN MED inbox.
+ * Website form endpoint: contact, proposal, product quote and homepage enquiry.
+ *
+ * Request : POST, JSON body, e.g. {"_form":"contact","name":"…","email":"…",…}
+ * Response: {"status":"success"} or {"status":"error","message":"…"}
+ *
+ * Flow: method/CORS → rate limit (5 per 10 min per REMOTE_ADDR) → parse →
+ * honeypot → validate (incl. link check on values echoed to the sender) →
+ * team email (Reply-To = sender) → confirmation email to sender.
+ * Only a failed team email is an error; a failed confirmation is just logged.
  */
 
+declare(strict_types=1);
+date_default_timezone_set('Europe/London');
+
 header('Content-Type: application/json; charset=UTF-8');
+header('X-Content-Type-Options: nosniff');
+header('Cache-Control: no-store');
 
-require __DIR__ . '/smtp-mailer.php';
-
-$smtpConfigFile = __DIR__ . '/smtp-config.php';
-if (!file_exists($smtpConfigFile)) {
-    http_response_code(500);
-    echo json_encode(['ok' => false, 'error' => 'SMTP not configured']);
+function respond(int $code, array $body): void {
+    http_response_code($code);
+    echo json_encode($body, JSON_UNESCAPED_UNICODE);
     exit;
 }
-$smtpConfig = require $smtpConfigFile;
+function fail(int $code, string $message): void {
+    respond($code, ['status' => 'error', 'message' => $message]);
+}
 
-if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
-    http_response_code(405);
-    echo json_encode(['ok' => false, 'error' => 'Method not allowed']);
+$configFile = __DIR__ . '/mail-config.php';
+if (!is_file($configFile)) {
+    fail(500, 'The form is temporarily unavailable. Please email us at support@greenmedltduk.com.');
+}
+require $configFile;
+require __DIR__ . '/mailer.php';
+require __DIR__ . '/mail-templates.php';
+
+const FALLBACK_CONTACT = 'Please try again, or email us directly at support@greenmedltduk.com.';
+
+/* ── 1. Method + CORS ──────────────────────────────────────────────── */
+
+$origin  = $_SERVER['HTTP_ORIGIN'] ?? '';
+$allowed = defined('ALLOWED_ORIGINS') ? ALLOWED_ORIGINS : [SITE_URL];
+if ($origin !== '') {
+    if (!in_array($origin, $allowed, true)) {
+        fail(403, 'Requests from this origin are not allowed.');
+    }
+    header('Access-Control-Allow-Origin: ' . $origin);
+    header('Vary: Origin');
+    header('Access-Control-Allow-Methods: POST');
+    header('Access-Control-Allow-Headers: Content-Type');
+}
+
+$method = $_SERVER['REQUEST_METHOD'] ?? '';
+if ($method === 'OPTIONS') {
+    http_response_code(204);
     exit;
 }
-
-// Honeypot: real visitors never see or fill this field, bots often do.
-if (!empty($_POST['website'])) {
-    echo json_encode(['ok' => true]);
-    exit;
+if ($method !== 'POST') {
+    header('Allow: POST');
+    fail(405, 'Method not allowed.');
 }
 
-function field(string $key): string {
-    if (!isset($_POST[$key]) || is_array($_POST[$key])) return '';
-    return trim(str_replace(["\r", "\n"], ' ', (string) $_POST[$key]));
+/* ── 2. Rate limit: 5 requests / 10 minutes / IP ───────────────────── */
+
+/**
+ * Only REMOTE_ADDR is trusted (X-Forwarded-For is client-controlled).
+ * Counter lives in the private data folder, guarded by flock. If the lock
+ * (or the file) cannot be obtained the request is let through.
+ */
+function rate_limit_allows(string $ip, int $max = 5, int $window = 600): bool {
+    $fh = @fopen(gm_private_dir() . '/rate-limit.json', 'c+');
+    if (!$fh) return true;
+    if (!flock($fh, LOCK_EX)) { fclose($fh); return true; }
+
+    $data = json_decode((string) stream_get_contents($fh), true);
+    if (!is_array($data)) $data = [];
+
+    $now = time();
+    foreach ($data as $k => $hits) {
+        $data[$k] = array_values(array_filter((array) $hits, fn($t) => is_int($t) && $t > $now - $window));
+        if (!$data[$k]) unset($data[$k]);
+    }
+
+    $key = hash('sha256', $ip);          // don't store raw IPs
+    $hits = $data[$key] ?? [];
+    $allowed = count($hits) < $max;
+    if ($allowed) {
+        $hits[] = $now;
+        $data[$key] = $hits;
+    }
+
+    ftruncate($fh, 0);
+    rewind($fh);
+    fwrite($fh, json_encode($data));
+    fflush($fh);
+    flock($fh, LOCK_UN);
+    fclose($fh);
+    return $allowed;
 }
 
-function fieldMulti(string $key): string {
-    if (empty($_POST[$key]) || !is_array($_POST[$key])) return '';
-    $clean = array_map(fn($v) => trim(str_replace(["\r", "\n"], ' ', (string) $v)), $_POST[$key]);
-    return implode(', ', array_filter($clean, fn($v) => $v !== ''));
+if (!rate_limit_allows($_SERVER['REMOTE_ADDR'] ?? '0.0.0.0')) {
+    header('Retry-After: 600');
+    fail(429, 'Too many requests. Please wait a few minutes and try again.');
 }
 
-$formTypes = [
-    'proposal' => 'Proposal Form',
-    'quote'    => 'Product Quote Request',
+/* ── 3. Parse JSON body ────────────────────────────────────────────── */
+
+$raw = (string) file_get_contents('php://input', false, null, 0, 100000);
+$in  = json_decode($raw, true);
+if (!is_array($in)) {
+    fail(400, 'Invalid request.');
+}
+
+// Honeypot: invisible field, only bots fill it. Pretend success, send nothing.
+if (!empty($in['website'])) {
+    respond(200, ['status' => 'success']);
+}
+
+/* ── 4. Form definitions ───────────────────────────────────────────── */
+
+/*
+ * Field spec: [label, type, required, max]
+ * types: name (single line, link-checked), text (single line), email, phone,
+ *        textarea (multi-line), list (array of short strings), consent,
+ *        key (mapped through the form's 'subjects' list), product (link-checked)
+ */
+$FORMS = [
+    'contact' => [
+        'label'    => 'Contact Form',
+        'message'  => ['message', 'Message'],
+        'subjects' => [
+            'general'     => 'General Enquiry',
+            'product'     => 'Product Information',
+            'technical'   => 'Technical Support',
+            'partnership' => 'Partnership / Distribution',
+            'other'       => 'Other',
+        ],
+        'fields' => [
+            'name'         => ['Full Name',    'name',     true,  100],
+            'title'        => ['Job Title',    'text',     false, 150],
+            'organisation' => ['Organisation', 'text',     false, 150],
+            'email'        => ['Email',        'email',    true,  254],
+            'phone'        => ['Phone',        'phone',    false, 30],
+            'subject'      => ['Topic',        'key',      true,  40],
+            'message'      => ['Message',      'textarea', true,  5000],
+            'gdpr_consent' => ['Consent',      'consent',  true,  10],
+        ],
+    ],
+    'proposal' => [
+        'label'   => 'Project Proposal',
+        'message' => ['brief', 'Project Brief'],
+        'fields'  => [
+            'services'     => ['Services',          'list',     false, 120],
+            'country'      => ['Country',           'text',     false, 100],
+            'city'         => ['City / Region',     'text',     false, 100],
+            'org_type'     => ['Organisation Type', 'text',     false, 120],
+            'timeline'     => ['Timeline',          'text',     false, 100],
+            'scale'        => ['Project Scale',     'text',     false, 100],
+            'budget'       => ['Budget',            'text',     false, 100],
+            'name'         => ['Full Name',         'name',     true,  100],
+            'title'        => ['Job Title',         'text',     false, 150],
+            'organisation' => ['Organisation',      'text',     true,  150],
+            'email'        => ['Email',             'email',    true,  254],
+            'phone'        => ['Phone',             'phone',    false, 30],
+            'brief'        => ['Project Brief',     'textarea', true,  5000],
+            'gdpr_consent' => ['Consent',           'consent',  true,  10],
+        ],
+    ],
+    'quote' => [
+        'label'   => 'Product Quote Request',
+        'message' => ['message', 'Message'],
+        'fields'  => [
+            'product'      => ['Product',      'product',  true,  300],
+            'name'         => ['Full Name',    'name',     true,  100],
+            'email'        => ['Email',        'email',    true,  254],
+            'company'      => ['Organisation', 'text',     false, 150],
+            'phone'        => ['Phone',        'phone',    false, 30],
+            'message'      => ['Message',      'textarea', false, 5000],
+            'gdpr_consent' => ['Consent',      'consent',  true,  10],
+        ],
+    ],
+    'enquiry' => [
+        'label'   => 'Website Enquiry',
+        'message' => ['brief', 'Project Brief'],
+        'fields'  => [
+            'first_name'   => ['First Name',     'name',     true,  100],
+            'last_name'    => ['Last Name',      'name',     false, 100],
+            'organisation' => ['Organisation',   'text',     false, 150],
+            'email'        => ['Email',          'email',    true,  254],
+            'country'      => ['Country/Region', 'text',     false, 100],
+            'brief'        => ['Project Brief',  'textarea', true,  5000],
+            'gdpr_consent' => ['Consent',        'consent',  true,  10],
+        ],
+    ],
 ];
 
-$to       = 'support@greenmedltduk.com';
-$formType = $formTypes[field('_form')] ?? 'Contact Form';
-$name     = field('name');
-$email    = field('email');
+$formKey = is_string($in['_form'] ?? null) ? $in['_form'] : '';
+if (!isset($FORMS[$formKey])) {
+    fail(400, 'Unknown form.');
+}
+$form = $FORMS[$formKey];
 
-if ($name === '' || $email === '' || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
-    http_response_code(400);
-    echo json_encode(['ok' => false, 'error' => 'Invalid submission']);
-    exit;
+/* ── 5. Validation ─────────────────────────────────────────────────── */
+
+/**
+ * True if the value contains anything a mail client could turn into a link:
+ * a scheme, "www.", "//", an @, or a bare domain like "example.com".
+ * Values echoed into the confirmation email (which goes to an address typed
+ * by the visitor) must pass this, otherwise our mailbox could be used to
+ * send phishing links to arbitrary people.
+ */
+function contains_link(string $v): bool {
+    return (bool) preg_match(
+        '~(?:\b(?:https?|ftp|mailto|javascript|data|file|tel|sms):|www\.|//|@|\b[a-z0-9\-]+\.[a-z]{2,}\b)~iu',
+        $v
+    );
 }
 
-$skip  = ['_form', 'website'];
-$lines = ["New " . $formType . " submission from greenmedltduk.com", str_repeat('-', 40), ''];
-
-foreach ($_POST as $key => $value) {
-    if (in_array($key, $skip, true)) continue;
-    $label = ucfirst(str_replace('_', ' ', rtrim($key, '[]')));
-    $val   = is_array($value) ? fieldMulti($key) : field($key);
-    if ($val === '') continue;
-    $lines[] = $label . ': ' . $val;
+function clean_line(string $v): string {
+    return trim(preg_replace('/[\x00-\x1F\x7F]+/u', ' ', $v) ?? '');
+}
+function clean_multiline(string $v): string {
+    $v = str_replace(["\r\n", "\r"], "\n", $v);
+    return trim(preg_replace('/[\x00-\x08\x0B-\x1F\x7F]+/u', '', $v) ?? '');
+}
+function str_len(string $v): int {
+    return mb_strlen($v, 'UTF-8');
 }
 
-$body = implode("\n", $lines);
-$subjectLine = '=?UTF-8?B?' . base64_encode('[GREEN MED Website] ' . $formType . ' - ' . $name) . '?=';
+$values = [];
+$errors = [];
 
-[$sent, $err] = smtp_send(
-    $smtpConfig,
-    $to,
-    $smtpConfig['username'],
-    'GREEN MED Website',
-    $name . ' <' . $email . '>',
-    $subjectLine,
-    $body
+foreach ($form['fields'] as $key => [$label, $type, $required, $max]) {
+    $rawVal = $in[$key] ?? '';
+
+    if ($type === 'list') {
+        $list = [];
+        foreach ((array) $rawVal as $item) {
+            if (!is_string($item)) continue;
+            $item = clean_line($item);
+            if ($item !== '' && str_len($item) <= $max) $list[] = $item;
+        }
+        $values[$key] = array_slice(array_unique($list), 0, 20);
+        continue;
+    }
+
+    if ($type === 'consent') {
+        $ok = $rawVal === true || in_array(strtolower((string) (is_scalar($rawVal) ? $rawVal : '')), ['on', '1', 'true', 'yes'], true);
+        if ($required && !$ok) $errors[] = 'Please accept the Privacy Policy to continue.';
+        $values[$key] = $ok;
+        continue;
+    }
+
+    if (!is_string($rawVal)) $rawVal = is_scalar($rawVal) ? (string) $rawVal : '';
+    if (!mb_check_encoding($rawVal, 'UTF-8')) $rawVal = '';
+    $val = $type === 'textarea' ? clean_multiline($rawVal) : clean_line($rawVal);
+
+    if ($val === '') {
+        if ($required) $errors[] = $label . ' is required.';
+        $values[$key] = '';
+        continue;
+    }
+    if (str_len($val) > $max) {
+        $errors[] = $label . ' must be at most ' . $max . ' characters.';
+        continue;
+    }
+
+    switch ($type) {
+        case 'email':
+            if (!filter_var($val, FILTER_VALIDATE_EMAIL)) $errors[] = 'Please enter a valid email address.';
+            break;
+        case 'phone':
+            $digits = preg_replace('/\D/', '', $val);
+            if (!preg_match('~^[0-9+\s().\-/]+$~', $val) || strlen($digits) < 10 || strlen($digits) > 15) {
+                $errors[] = 'Please enter a valid phone number (10–15 digits).';
+            }
+            break;
+        case 'name':
+            if (contains_link($val)) $errors[] = $label . ' must not contain links or web addresses.';
+            break;
+        case 'product':
+            if (contains_link($val)) $errors[] = 'Invalid product reference.';
+            break;
+        case 'key':
+            if (!isset($form['subjects'][$val])) $errors[] = 'Please select a valid topic.';
+            break;
+    }
+    $values[$key] = $val;
+}
+
+if ($errors) {
+    fail(422, implode(' ', array_unique($errors)));
+}
+
+/* ── 6. Build the emails ───────────────────────────────────────────── */
+
+$name = $formKey === 'enquiry'
+    ? trim($values['first_name'] . ' ' . $values['last_name'])
+    : $values['name'];
+$email = $values['email'];
+
+$subjectLabel = $formKey === 'contact'
+    ? $form['subjects'][$values['subject']]
+    : $form['label'];
+
+// Team-email field table: everything except the long text and consent.
+$fieldRows = [];
+foreach ($form['fields'] as $key => [$label, $type]) {
+    if ($type === 'consent' || $key === $form['message'][0]) continue;
+    $v = $values[$key] ?? '';
+    if ($type === 'key') $v = $form['subjects'][$v] ?? '';
+    $fieldRows[$label] = $v;
+}
+$fieldRows['Privacy consent'] = 'Given';
+
+$data = [
+    'form_label'    => $form['label'],
+    'subject_label' => $subjectLabel,
+    'name'          => $name,
+    'email'         => $email,
+    'product'       => $values['product'] ?? '',
+    'fields'        => $fieldRows,
+    'message_label' => $form['message'][1],
+    'message'       => $values[$form['message'][0]] ?? '',
+    'submitted_at'  => date('j F Y, H:i') . ' (UK time)',
+];
+
+$teamFn    = 'build_' . $formKey . '_team_email';
+$confirmFn = 'build_' . $formKey . '_confirmation_email';
+
+/* ── 7. Send ───────────────────────────────────────────────────────── */
+
+$teamSent = smtp_send(
+    MAIL_TEAM_TO,
+    defined('MAIL_TEAM_TO_NAME') ? MAIL_TEAM_TO_NAME : '',
+    $subjectLabel . ' — ' . $name,
+    $teamFn($data),
+    $email                                  // Reply-To = the visitor
 );
 
-if (!$sent) {
-    http_response_code(500);
-    echo json_encode(['ok' => false, 'error' => 'Mail delivery failed']);
-    exit;
+if (!$teamSent) {
+    fail(502, 'Sorry — your message could not be sent right now. ' . FALLBACK_CONTACT);
 }
 
-echo json_encode(['ok' => true]);
+// Confirmation to the visitor; failure here must not break the form.
+smtp_send(
+    $email,
+    $name,
+    'We have received your ' . ($formKey === 'quote' ? 'quote request' : ($formKey === 'proposal' ? 'proposal' : 'message')) . ' — Green Med Ltd.',
+    $confirmFn($data)
+);
+
+respond(200, ['status' => 'success']);
