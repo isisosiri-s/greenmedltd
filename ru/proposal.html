@@ -868,58 +868,19 @@
     </div>
   </footer>
 
+  <script src="/form-submit.js"></script>
   <script>
     function toggleNav() {
       document.getElementById('mob-nav').classList.toggle('open');
       document.getElementById('ham').classList.toggle('open');
     }
 
-    document.getElementById('proposal-form').addEventListener('submit', function(e) {
-      e.preventDefault();
-
-      const name    = document.getElementById('fname').value.trim();
-      const org     = document.getElementById('forg').value.trim();
-      const email   = document.getElementById('femail').value.trim();
-      const brief   = document.getElementById('fbrief').value.trim();
-      const consent = document.getElementById('gdpr-consent').checked;
-
-      const missing = [];
-      if (!name)    missing.push('Полное имя');
-      if (!org)     missing.push('Организация');
-      if (!email)   missing.push('Электронная почта');
-      if (!brief)   missing.push('Описание проекта');
-      if (!consent) missing.push('Согласие с политикой конфиденциальности');
-
-      if (missing.length) {
-        alert('Пожалуйста, заполните следующие обязательные поля:\n\n• ' + missing.join('\n• '));
-        return;
-      }
-
-      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-        alert('Пожалуйста, введите корректный адрес электронной почты.');
-        return;
-      }
-
-      const form = this;
-      const submitBtn = form.querySelector('.btn-submit');
-      const originalLabel = submitBtn.innerHTML;
-      submitBtn.disabled = true;
-      submitBtn.textContent = 'ОТПРАВКА…';
-
-      fetch('/form-handler.php', { method: 'POST', body: new FormData(form) })
-        .then(res => res.json().catch(() => ({ ok: false })))
-        .then(data => {
-          if (!data.ok) throw new Error(data.error || 'Send failed');
-          form.style.display = 'none';
-          const success = document.getElementById('success-msg');
-          success.style.display = 'block';
-          success.scrollIntoView({ behavior: 'smooth', block: 'center' });
-        })
-        .catch(() => {
-          alert('Извините — не удалось отправить сообщение. Пожалуйста, напишите нам напрямую на support@greenmedltduk.com.');
-          submitBtn.disabled = false;
-          submitBtn.innerHTML = originalLabel;
-        });
+    // Validation, inline field errors and sending: /form-submit.js
+    gmForm(document.getElementById('proposal-form'), function (form) {
+      form.style.display = 'none';
+      const success = document.getElementById('success-msg');
+      success.style.display = 'block';
+      success.scrollIntoView({ behavior: 'smooth', block: 'center' });
     });
   </script>
 

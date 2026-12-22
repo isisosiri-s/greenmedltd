@@ -15,16 +15,33 @@
    as soon as the visitor edits the field or the form is reset.
    Add data-gm-theme="dark" on a form that sits on a dark background. */
 (function () {
-  var ENDPOINT = '/form-handler.php';
-  var FALLBACK = 'Sorry — your message could not be sent. Please try again, or email us directly at support@greenmedltduk.com.';
-  var MSG = {
-    required: 'This field is required.',
-    select:   'Please select an option.',
-    emailReq: 'Please enter your email address.',
-    email:    'Please enter a valid email address.',
-    phone:    'Please enter a valid phone number (10–15 digits).',
-    consent:  'Please accept the Privacy Policy to continue.'
+  // Language follows <html lang="…">; the server answers in the same language.
+  var LANG = /^ru/i.test(document.documentElement.lang || '') ? 'ru' : 'en';
+  var ENDPOINT = '/form-handler.php' + (LANG === 'ru' ? '?lang=ru' : '');
+  var I18N = {
+    en: {
+      fallback: 'Sorry — your message could not be sent. Please try again, or email us directly at support@greenmedltduk.com.',
+      sending:  'SENDING…',
+      required: 'This field is required.',
+      select:   'Please select an option.',
+      emailReq: 'Please enter your email address.',
+      email:    'Please enter a valid email address.',
+      phone:    'Please enter a valid phone number (10–15 digits).',
+      consent:  'Please accept the Privacy Policy to continue.'
+    },
+    ru: {
+      fallback: 'Извините — не удалось отправить сообщение. Попробуйте ещё раз или напишите нам напрямую на support@greenmedltduk.com.',
+      sending:  'ОТПРАВКА…',
+      required: 'Это поле обязательно для заполнения.',
+      select:   'Пожалуйста, выберите вариант.',
+      emailReq: 'Пожалуйста, введите адрес электронной почты.',
+      email:    'Пожалуйста, введите корректный адрес электронной почты.',
+      phone:    'Пожалуйста, введите корректный номер телефона (10–15 цифр).',
+      consent:  'Пожалуйста, примите Политику конфиденциальности, чтобы продолжить.'
+    }
   };
+  var MSG = I18N[LANG];
+  var FALLBACK = MSG.fallback;
   var uid = 0;
 
   /* ── Styles (injected once) ───────────────────────────────────── */
@@ -195,7 +212,7 @@
     var btn = form.querySelector('[type="submit"]');
     var label = btn ? btn.innerHTML : '';
     form._gmBusy = true;
-    if (btn) { btn.disabled = true; btn.textContent = 'SENDING…'; }
+    if (btn) { btn.disabled = true; btn.textContent = MSG.sending; }
 
     post(form)
       .then(function () {

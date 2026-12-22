@@ -922,7 +922,9 @@
             <p>Спасибо — ваш запрос получен. Наша команда свяжется с вами в ближайшее время.</p>
           </div>
 
-          <form class="qform" id="quoteForm" onsubmit="submitQuote(event)">
+          <form class="qform" id="quoteForm" novalidate onsubmit="submitQuote(event)">
+            <input type="hidden" name="_form" value="quote">
+            <input type="text" name="website" tabindex="-1" autocomplete="off" style="position:absolute; left:-9999px; width:1px; height:1px; opacity:0;" aria-hidden="true">
             <div>
               <label for="qName">Полное имя *</label>
               <input type="text" id="qName" name="name" placeholder="Ваше имя" required>
@@ -947,7 +949,7 @@
             <div class="qform-full" style="display:flex; align-items:flex-start; gap:0.75rem; margin-top:0.25rem;">
               <input type="checkbox" id="gdpr-consent" name="gdpr_consent" required
                 style="margin-top:3px; width:16px; height:16px; accent-color:var(--gm-500); flex-shrink:0; cursor:pointer;">
-              <label for="gdpr-consent" style="font-size:0.8125rem; color:var(--c-muted); line-height:1.6; cursor:pointer;">
+              <label for="gdpr-consent" style="font-size:0.8125rem; color:var(--c-muted); line-height:1.6; cursor:pointer; text-transform:none; letter-spacing:0;">
                 Я соглашаюсь на связь со стороны Green Med Ltd. и на обработку моих персональных данных в соответствии с
                 <a href="../privacy_policy/privacy-policy.html" style="color:var(--gm-500); text-decoration:underline;">Политика конфиденциальности</a>. *
               </label>
@@ -1348,22 +1350,11 @@
     }
 
     function submitQuote(e) {
-      e.preventDefault();
-      // Compose mailto — replace with Formspree/Netlify Forms if backend available
-      const name    = document.getElementById("qName").value;
-      const email   = document.getElementById("qEmail").value;
-      const company = document.getElementById("qCompany").value;
-      const phone   = document.getElementById("qPhone").value;
-      const product = document.getElementById("qProduct").value;
-      const message = document.getElementById("qMessage").value;
-
-      const body = encodeURIComponent(
-        `Product: ${product}\nName: ${name}\nCompany: ${company}\nPhone: ${phone}\n\n${message}`
-      );
-      window.location.href = `mailto:support@greenmedltduk.com?subject=Quote Request — ${encodeURIComponent(product)}&body=${body}`;
-
-      document.getElementById("quoteForm").style.display = "none";
-      document.getElementById("quoteSuccess").classList.add("visible");
+      // Validation, inline field errors and sending: /form-submit.js
+      gmHandleSubmit(e, document.getElementById("quoteForm"), form => {
+        form.style.display = "none";
+        document.getElementById("quoteSuccess").classList.add("visible");
+      });
     }
 
     function closePanel() {
@@ -1407,5 +1398,6 @@
     }
   </script>
 
+  <script src="/form-submit.js"></script>
 </body>
 </html>

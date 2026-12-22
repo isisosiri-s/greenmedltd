@@ -517,11 +517,11 @@
             <label class="f-label" for="fsubject">Тема *</label>
             <select id="fsubject" name="subject" class="f-input" required>
               <option value="" disabled selected>Выберите тему</option>
-              <option>Общий запрос</option>
-              <option>Информация о продукте</option>
-              <option>Техническая поддержка</option>
-              <option>Партнёрство / Дистрибуция</option>
-              <option>Другое</option>
+              <option value="general">Общий запрос</option>
+              <option value="product">Информация о продукте</option>
+              <option value="technical">Техническая поддержка</option>
+              <option value="partnership">Партнёрство / Дистрибуция</option>
+              <option value="other">Другое</option>
             </select>
           </div>
 
@@ -681,58 +681,19 @@
     </div>
   </footer>
 
+  <script src="/form-submit.js"></script>
   <script>
     function toggleNav() {
       document.getElementById('mob-nav').classList.toggle('open');
       document.getElementById('ham').classList.toggle('open');
     }
 
-    document.getElementById('contact-form').addEventListener('submit', function(e) {
-      e.preventDefault();
-
-      const name    = document.getElementById('fname').value.trim();
-      const email   = document.getElementById('femail').value.trim();
-      const subject = document.getElementById('fsubject').value;
-      const message = document.getElementById('fmessage').value.trim();
-      const consent = document.getElementById('gdpr-consent').checked;
-
-      const missing = [];
-      if (!name)    missing.push('Полное имя');
-      if (!email)   missing.push('Электронная почта');
-      if (!subject) missing.push('Тема');
-      if (!message) missing.push('Сообщение');
-      if (!consent) missing.push('Согласие с политикой конфиденциальности');
-
-      if (missing.length) {
-        alert('Пожалуйста, заполните следующие обязательные поля:\n\n• ' + missing.join('\n• '));
-        return;
-      }
-
-      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-        alert('Пожалуйста, введите корректный адрес электронной почты.');
-        return;
-      }
-
-      const form = this;
-      const submitBtn = form.querySelector('.btn-submit');
-      const originalLabel = submitBtn.innerHTML;
-      submitBtn.disabled = true;
-      submitBtn.textContent = 'ОТПРАВКА…';
-
-      fetch('/form-handler.php', { method: 'POST', body: new FormData(form) })
-        .then(res => res.json().catch(() => ({ ok: false })))
-        .then(data => {
-          if (!data.ok) throw new Error(data.error || 'Send failed');
-          form.style.display = 'none';
-          const success = document.getElementById('success-msg');
-          success.style.display = 'block';
-          success.scrollIntoView({ behavior: 'smooth', block: 'center' });
-        })
-        .catch(() => {
-          alert('Извините — не удалось отправить сообщение. Пожалуйста, напишите нам напрямую на support@greenmedltduk.com.');
-          submitBtn.disabled = false;
-          submitBtn.innerHTML = originalLabel;
-        });
+    // Validation, inline field errors and sending: /form-submit.js
+    gmForm(document.getElementById('contact-form'), function (form) {
+      form.style.display = 'none';
+      const success = document.getElementById('success-msg');
+      success.style.display = 'block';
+      success.scrollIntoView({ behavior: 'smooth', block: 'center' });
     });
   </script>
 

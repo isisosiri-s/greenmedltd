@@ -45,17 +45,19 @@ function e_multiline(string $v): string {
 
 /* ── Shared layout ─────────────────────────────────────────────────── */
 
-function gm_email_layout(string $preheader, string $inner): string {
+function gm_email_layout(string $preheader, string $inner, string $lang = 'en'): string {
     $logo = e(MAIL_LOGO_URL);
     $site = e(SITE_URL);
     $siteLabel = e(preg_replace('#^https?://#', '', SITE_URL));
     $year = date('Y');
+    $lang = $lang === 'ru' ? 'ru' : 'en';
+    $rights = e(GM_CONFIRM_TEXT[$lang]['rights']);
     $fb = GM_FONT_BODY; $fm = GM_FONT_MONO;
     $company = e(GM_COMPANY_NAME); $companyUp = e(up(GM_COMPANY_NAME)); $address = e(GM_COMPANY_ADDRESS);
 
     return <<<HTML
 <!DOCTYPE html>
-<html lang="en" xmlns="http://www.w3.org/1999/xhtml">
+<html lang="{$lang}" xmlns="http://www.w3.org/1999/xhtml">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -78,12 +80,12 @@ function gm_email_layout(string $preheader, string $inner): string {
   }
 </style>
 </head>
-<body lang="en" dir="ltr" style="margin:0; padding:0; background-color:#F7F8F2;">
+<body lang="{$lang}" dir="ltr" style="margin:0; padding:0; background-color:#F7F8F2;">
 <div style="display:none; max-height:0; overflow:hidden; opacity:0; mso-hide:all;">{$preheader}&#8202;&zwnj;&nbsp;&#8202;&zwnj;&nbsp;&#8202;&zwnj;&nbsp;</div>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#F7F8F2;">
   <tr>
     <td align="center" style="padding:32px 12px;">
-      <table role="presentation" lang="en" dir="ltr" class="gm-container" width="600" cellpadding="0" cellspacing="0" border="0" style="width:600px; max-width:600px; background-color:#FFFFFF; border:1px solid #E8E8E8; border-top:4px solid #619A18;">
+      <table role="presentation" lang="{$lang}" dir="ltr" class="gm-container" width="600" cellpadding="0" cellspacing="0" border="0" style="width:600px; max-width:600px; background-color:#FFFFFF; border:1px solid #E8E8E8; border-top:4px solid #619A18;">
         <!-- Header / logo -->
         <tr>
           <td class="gm-pad" style="padding:32px 40px 24px 40px; border-bottom:1px solid #E8E8E8;">
@@ -104,7 +106,7 @@ function gm_email_layout(string $preheader, string $inner): string {
             <p style="margin:0 0 4px 0; font-family:{$fm}; font-size:11px; letter-spacing:1.5px; color:#A5CC48;">{$companyUp}</p>
             <p style="margin:0 0 4px 0; color:#BDBDBD;">{$address}</p>
             <p style="margin:0;"><a href="{$site}" target="_blank" style="color:#FFFFFF; text-decoration:none;">{$siteLabel}</a></p>
-            <p style="margin:16px 0 0 0; font-size:11px; color:#6B6B6B;">&copy; {$year} {$company} All rights reserved.</p>
+            <p style="margin:16px 0 0 0; font-size:11px; color:#6B6B6B;">&copy; {$year} {$company} {$rights}</p>
           </td>
         </tr>
       </table>
@@ -188,22 +190,154 @@ function gm_build_team_email(array $d): string {
     return gm_email_layout(e($d['form_label'] . ' from ' . $d['name']), $inner);
 }
 
+/* ── Confirmation texts (en / ru) ──────────────────────────────────── */
+
+const GM_CONFIRM_TEXT = [
+    'en' => [
+        'kicker'   => 'Thank you',
+        'greeting' => 'Dear {name},',
+        'status'   => 'Received',
+        'regards'  => 'Kind regards,',
+        'team'     => 'The Green Med Team',
+        'auto'     => 'This message was generated automatically. Please do not reply to this email &mdash; if you need to add anything, contact us at {email}.',
+        'rights'   => 'All rights reserved.',
+        'row_topic' => 'Topic', 'row_request' => 'Request', 'row_product' => 'Product', 'row_submitted' => 'Submitted',
+        'forms' => [
+            'contact' => [
+                'subject' => 'We have received your message — Green Med Ltd.',
+                'pre'     => 'We have received your message.',
+                'title'   => 'We have received your message',
+                'intro'   => 'Thank you for contacting Green Med Ltd. This is a quick note to confirm that your message has reached our team.',
+                'status'  => 'A member of our team will review your message and get back to you as soon as possible.',
+            ],
+            'proposal' => [
+                'subject' => 'We have received your proposal — Green Med Ltd.',
+                'pre'     => 'We have received your project proposal.',
+                'title'   => 'Your project proposal is with us',
+                'intro'   => 'Thank you for sharing your laboratory project with Green Med Ltd. Your proposal request has reached our team.',
+                'status'  => 'Our specialists will review your requirements and get back to you as soon as possible.',
+            ],
+            'quote' => [
+                'subject' => 'We have received your quote request — Green Med Ltd.',
+                'pre'     => 'We have received your quote request.',
+                'title'   => 'Your quote request is with us',
+                'intro'   => 'Thank you for your interest in our products. Your quote request has reached our team.',
+                'status'  => 'We will prepare a personalised quote and get back to you as soon as possible.',
+            ],
+            'enquiry' => [
+                'subject' => 'We have received your message — Green Med Ltd.',
+                'pre'     => 'We have received your enquiry.',
+                'title'   => 'We have received your enquiry',
+                'intro'   => 'Thank you for contacting Green Med Ltd. This is a quick note to confirm that your enquiry has reached our team.',
+                'status'  => 'A member of our team will review your project brief and get back to you as soon as possible.',
+            ],
+        ],
+    ],
+    'ru' => [
+        'kicker'   => 'Спасибо',
+        'greeting' => 'Здравствуйте, {name}!',
+        'status'   => 'Получено',
+        'regards'  => 'С уважением,',
+        'team'     => 'Команда Green Med',
+        'auto'     => 'Это сообщение создано автоматически. Пожалуйста, не отвечайте на него &mdash; если вы хотите что-то добавить, напишите нам на {email}.',
+        'rights'   => 'Все права защищены.',
+        'row_topic' => 'Тема', 'row_request' => 'Запрос', 'row_product' => 'Продукт', 'row_submitted' => 'Отправлено',
+        'forms' => [
+            'contact' => [
+                'subject' => 'Мы получили ваше сообщение — Green Med Ltd.',
+                'pre'     => 'Мы получили ваше сообщение.',
+                'title'   => 'Мы получили ваше сообщение',
+                'intro'   => 'Благодарим вас за обращение в Green Med Ltd. Подтверждаем, что ваше сообщение получено нашей командой.',
+                'status'  => 'Наш специалист рассмотрит ваше сообщение и свяжется с вами в ближайшее время.',
+            ],
+            'proposal' => [
+                'subject' => 'Мы получили вашу заявку — Green Med Ltd.',
+                'pre'     => 'Мы получили вашу заявку на проект.',
+                'title'   => 'Ваша заявка на проект получена',
+                'intro'   => 'Благодарим вас за информацию о вашем лабораторном проекте. Ваша заявка передана нашей команде.',
+                'status'  => 'Наши специалисты изучат ваши требования и свяжутся с вами в ближайшее время.',
+            ],
+            'quote' => [
+                'subject' => 'Мы получили ваш запрос — Green Med Ltd.',
+                'pre'     => 'Мы получили ваш запрос коммерческого предложения.',
+                'title'   => 'Ваш запрос цены получен',
+                'intro'   => 'Благодарим за интерес к нашей продукции. Ваш запрос передан нашей команде.',
+                'status'  => 'Мы подготовим индивидуальное коммерческое предложение и свяжемся с вами в ближайшее время.',
+            ],
+            'enquiry' => [
+                'subject' => 'Мы получили ваше сообщение — Green Med Ltd.',
+                'pre'     => 'Мы получили ваш запрос.',
+                'title'   => 'Мы получили ваш запрос',
+                'intro'   => 'Благодарим вас за обращение в Green Med Ltd. Подтверждаем, что ваш запрос получен нашей командой.',
+                'status'  => 'Наш специалист изучит описание вашего проекта и свяжется с вами в ближайшее время.',
+            ],
+        ],
+    ],
+];
+
+/** Contact-form topic and form names shown to the visitor in their language. */
+const GM_TOPIC_RU = [
+    'general'     => 'Общий запрос',
+    'product'     => 'Информация о продукте',
+    'technical'   => 'Техническая поддержка',
+    'partnership' => 'Партнёрство / Дистрибуция',
+    'other'       => 'Другое',
+];
+const GM_FORM_LABEL_RU = [
+    'proposal' => 'Проектное предложение',
+    'quote'    => 'Запрос коммерческого предложения',
+    'enquiry'  => 'Запрос с сайта',
+];
+
+function gm_lang(array $d): string {
+    return ($d['lang'] ?? 'en') === 'ru' ? 'ru' : 'en';
+}
+
+function gm_confirmation_subject(string $formKey, string $lang): string {
+    $L = GM_CONFIRM_TEXT[$lang === 'ru' ? 'ru' : 'en'];
+    return $L['forms'][$formKey]['subject'];
+}
+
+/** "22 December 2026, 07:52 (UK time)" / "22 декабря 2026, 07:52 (время Великобритании)" */
+function gm_format_date(string $lang, ?int $ts = null): string {
+    $ts = $ts ?? time();
+    if ($lang !== 'ru') return date('j F Y, H:i', $ts) . ' (UK time)';
+    $m = ['января','февраля','марта','апреля','мая','июня','июля','августа','сентября','октября','ноября','декабря'];
+    return date('j', $ts) . ' ' . $m[(int) date('n', $ts) - 1] . ' ' . date('Y, H:i', $ts) . ' (время Великобритании)';
+}
+
+/** Topic (contact) or form name, in the visitor's language. */
+function gm_visitor_topic(string $formKey, array $d): string {
+    if (gm_lang($d) !== 'ru') return $d['subject_label'];
+    if ($formKey === 'contact') return GM_TOPIC_RU[$d['subject_key'] ?? ''] ?? $d['subject_label'];
+    return GM_FORM_LABEL_RU[$formKey] ?? $d['subject_label'];
+}
+
 /**
- * $d keys: name, title, intro, status_text, rows (label=>value)
  * Never echo the sender's free-text message here: this mail goes to an
  * address typed into the form, so it must not carry attacker-chosen content.
  */
-function gm_build_confirmation_email(array $d): string {
-    $inner = gm_email_heading('Thank you', $d['title'])
-        . '<p style="margin:0 0 16px 0;">Dear ' . e($d['name']) . ',</p>'
-        . '<p style="margin:0 0 16px 0;">' . e($d['intro']) . '</p>'
-        . gm_email_status_card('Received', $d['status_text'], $d['rows'] ?? [])
-        . '<p style="margin:0 0 28px 0;">Kind regards,<br><strong style="color:' . GM_INK . ';">The Green Med Team</strong></p>'
+function gm_build_confirmation_email(string $formKey, array $d, array $rows): string {
+    $lang = gm_lang($d);
+    $L = GM_CONFIRM_TEXT[$lang];
+    $F = $L['forms'][$formKey];
+    $mail = '<a href="mailto:' . e(MAIL_TEAM_TO) . '" style="color:' . GM_GREEN . ';">' . e(MAIL_TEAM_TO) . '</a>';
+
+    $inner = gm_email_heading($L['kicker'], $F['title'])
+        . '<p style="margin:0 0 16px 0;">' . e(strtr($L['greeting'], ['{name}' => $d['name']])) . '</p>'
+        . '<p style="margin:0 0 16px 0;">' . e($F['intro']) . '</p>'
+        . gm_email_status_card($L['status'], $F['status'], $rows)
+        . '<p style="margin:0 0 28px 0;">' . e($L['regards']) . '<br><strong style="color:' . GM_INK . ';">' . e($L['team']) . '</strong></p>'
         . '<div style="border-top:1px solid ' . GM_RULE . '; padding-top:16px;">'
-        . gm_email_small('This message was generated automatically. Please do not reply to this email &mdash; if you need to add anything, contact us at <a href="mailto:' . e(MAIL_TEAM_TO) . '" style="color:' . GM_GREEN . ';">' . e(MAIL_TEAM_TO) . '</a>.')
+        . gm_email_small(strtr($L['auto'], ['{email}' => $mail]))
         . '</div>';
 
-    return gm_email_layout(e('We have received your ' . strtolower($d['kind'] ?? 'message') . '.'), $inner);
+    return gm_email_layout(e($F['pre']), $inner, $lang);
+}
+
+function gm_confirmation_rows(string $formKey, array $d, string $rowKey, string $value): array {
+    $L = GM_CONFIRM_TEXT[gm_lang($d)];
+    return [$L[$rowKey] => $value, $L['row_submitted'] => $d['submitted_local'] ?? $d['submitted_at']];
 }
 
 /* ── Contact form ──────────────────────────────────────────────────── */
@@ -213,14 +347,8 @@ function build_contact_team_email(array $d): string {
 }
 
 function build_contact_confirmation_email(array $d): string {
-    return gm_build_confirmation_email([
-        'kind'        => 'message',
-        'name'        => $d['name'],
-        'title'       => 'We have received your message',
-        'intro'       => 'Thank you for contacting Green Med Ltd. This is a quick note to confirm that your message has reached our team.',
-        'status_text' => 'A member of our team will review your message and get back to you as soon as possible.',
-        'rows'        => ['Topic' => $d['subject_label'], 'Submitted' => $d['submitted_at']],
-    ]);
+    return gm_build_confirmation_email('contact', $d,
+        gm_confirmation_rows('contact', $d, 'row_topic', gm_visitor_topic('contact', $d)));
 }
 
 /* ── Project proposal form ─────────────────────────────────────────── */
@@ -230,14 +358,8 @@ function build_proposal_team_email(array $d): string {
 }
 
 function build_proposal_confirmation_email(array $d): string {
-    return gm_build_confirmation_email([
-        'kind'        => 'proposal',
-        'name'        => $d['name'],
-        'title'       => 'Your project proposal is with us',
-        'intro'       => 'Thank you for sharing your laboratory project with Green Med Ltd. Your proposal request has reached our team.',
-        'status_text' => 'Our specialists will review your requirements and get back to you as soon as possible.',
-        'rows'        => ['Request' => $d['subject_label'], 'Submitted' => $d['submitted_at']],
-    ]);
+    return gm_build_confirmation_email('proposal', $d,
+        gm_confirmation_rows('proposal', $d, 'row_request', gm_visitor_topic('proposal', $d)));
 }
 
 /* ── Product quote request ─────────────────────────────────────────── */
@@ -247,14 +369,8 @@ function build_quote_team_email(array $d): string {
 }
 
 function build_quote_confirmation_email(array $d): string {
-    return gm_build_confirmation_email([
-        'kind'        => 'quote request',
-        'name'        => $d['name'],
-        'title'       => 'Your quote request is with us',
-        'intro'       => 'Thank you for your interest in our products. Your quote request has reached our team.',
-        'status_text' => 'We will prepare a personalised quote and get back to you as soon as possible.',
-        'rows'        => ['Product' => $d['product'] ?? '', 'Submitted' => $d['submitted_at']],
-    ]);
+    return gm_build_confirmation_email('quote', $d,
+        gm_confirmation_rows('quote', $d, 'row_product', $d['product'] ?? ''));
 }
 
 /* ── Homepage enquiry form ─────────────────────────────────────────── */
@@ -264,12 +380,6 @@ function build_enquiry_team_email(array $d): string {
 }
 
 function build_enquiry_confirmation_email(array $d): string {
-    return gm_build_confirmation_email([
-        'kind'        => 'enquiry',
-        'name'        => $d['name'],
-        'title'       => 'We have received your enquiry',
-        'intro'       => 'Thank you for contacting Green Med Ltd. This is a quick note to confirm that your enquiry has reached our team.',
-        'status_text' => 'A member of our team will review your project brief and get back to you as soon as possible.',
-        'rows'        => ['Topic' => $d['subject_label'], 'Submitted' => $d['submitted_at']],
-    ]);
+    return gm_build_confirmation_email('enquiry', $d,
+        gm_confirmation_rows('enquiry', $d, 'row_topic', gm_visitor_topic('enquiry', $d)));
 }

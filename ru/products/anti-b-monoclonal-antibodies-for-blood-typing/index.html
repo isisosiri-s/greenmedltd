@@ -469,7 +469,7 @@
     <div class="quote-card">
       <p class="quote-card-title">Запросить предложение</p>
       <div class="qform-success" id="quoteSuccess">Спасибо — ваш запрос получен. Наша команда свяжется с вами в ближайшее время.</div>
-      <form class="qform" id="quoteForm" onsubmit="submitQuote(event)">
+      <form class="qform" id="quoteForm" novalidate onsubmit="submitQuote(event)">
         <input type="hidden" name="_form" value="quote">
         <input type="text" name="website" tabindex="-1" autocomplete="off" style="position:absolute; left:-9999px; width:1px; height:1px; opacity:0;" aria-hidden="true">
         <div><label for="qName">Полное имя *</label><input type="text" id="qName" name="name" placeholder="Ваше имя" required></div>
@@ -502,26 +502,14 @@
   </div>
 </footer>
 
+<script src="/form-submit.js"></script>
 <script>
   function submitQuote(e) {
-    e.preventDefault();
-    var form = document.getElementById('quoteForm');
-    var btn = form.querySelector('.qform-submit');
-    var originalLabel = btn.textContent;
-    btn.disabled = true;
-    btn.textContent = 'ОТПРАВКА…';
-    fetch('/form-handler.php', { method: 'POST', body: new FormData(form) })
-      .then(function(res) { return res.json().catch(function () { return { ok: false }; }); })
-      .then(function(data) {
-        if (!data.ok) throw new Error(data.error || 'Send failed');
-        document.getElementById('quoteForm').style.display = 'none';
-        document.getElementById('quoteSuccess').classList.add('visible');
-      })
-      .catch(function() {
-        alert('Извините — не удалось отправить запрос. Пожалуйста, напишите нам напрямую на support@greenmedltduk.com.');
-        btn.disabled = false;
-        btn.textContent = originalLabel;
-      });
+    // Validation, inline field errors and sending: /form-submit.js
+    gmHandleSubmit(e, document.getElementById('quoteForm'), function (form) {
+      form.style.display = 'none';
+      document.getElementById('quoteSuccess').classList.add('visible');
+    });
   }
   function toggleNav() {
     document.getElementById('mob-nav').classList.toggle('open');

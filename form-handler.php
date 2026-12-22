@@ -18,6 +18,59 @@ header('Content-Type: application/json; charset=UTF-8');
 header('X-Content-Type-Options: nosniff');
 header('Cache-Control: no-store');
 
+/* ── Language of the messages returned to the page ─────────────────
+ * The Russian pages call /form-handler.php?lang=ru. Read before anything
+ * else so even early errors (rate limit, config) come back translated. */
+$LANG = (($_GET['lang'] ?? '') === 'ru') ? 'ru' : 'en';
+
+const MESSAGES = [
+    'en' => [
+        'unavailable'  => 'The form is temporarily unavailable. Please email us at support@greenmedltduk.com.',
+        'origin'       => 'Requests from this origin are not allowed.',
+        'method'       => 'Method not allowed.',
+        'rate'         => 'Too many requests. Please wait a few minutes and try again.',
+        'invalid'      => 'Invalid request.',
+        'unknown_form' => 'Unknown form.',
+        'required'     => 'This field is required.',
+        'email_req'    => 'Please enter your email address.',
+        'select'       => 'Please select an option.',
+        'max_len'      => 'Please use at most {max} characters.',
+        'email'        => 'Please enter a valid email address.',
+        'phone'        => 'Please enter a valid phone number (10–15 digits).',
+        'link'         => 'Links or web addresses are not allowed here.',
+        'product'      => 'Invalid product reference.',
+        'topic'        => 'Please select a valid topic.',
+        'consent'      => 'Please accept the Privacy Policy to continue.',
+        'check_fields' => 'Please check the highlighted fields.',
+        'send_failed'  => 'Sorry — your message could not be sent right now. Please try again, or email us directly at support@greenmedltduk.com.',
+    ],
+    'ru' => [
+        'unavailable'  => 'Форма временно недоступна. Пожалуйста, напишите нам на support@greenmedltduk.com.',
+        'origin'       => 'Запросы с этого источника не разрешены.',
+        'method'       => 'Метод не разрешён.',
+        'rate'         => 'Слишком много запросов. Пожалуйста, подождите несколько минут и попробуйте снова.',
+        'invalid'      => 'Некорректный запрос.',
+        'unknown_form' => 'Неизвестная форма.',
+        'required'     => 'Это поле обязательно для заполнения.',
+        'email_req'    => 'Пожалуйста, введите адрес электронной почты.',
+        'select'       => 'Пожалуйста, выберите вариант.',
+        'max_len'      => 'Пожалуйста, используйте не более {max} символов.',
+        'email'        => 'Пожалуйста, введите корректный адрес электронной почты.',
+        'phone'        => 'Пожалуйста, введите корректный номер телефона (10–15 цифр).',
+        'link'         => 'Ссылки и веб-адреса здесь не допускаются.',
+        'product'      => 'Некорректная ссылка на продукт.',
+        'topic'        => 'Пожалуйста, выберите корректную тему.',
+        'consent'      => 'Пожалуйста, примите Политику конфиденциальности, чтобы продолжить.',
+        'check_fields' => 'Пожалуйста, проверьте отмеченные поля.',
+        'send_failed'  => 'Извините — сейчас не удалось отправить сообщение. Попробуйте ещё раз или напишите нам напрямую на support@greenmedltduk.com.',
+    ],
+];
+
+function t(string $key, array $vars = []): string {
+    global $LANG;
+    return strtr(MESSAGES[$LANG][$key] ?? MESSAGES['en'][$key], $vars);
+}
+
 function respond(int $code, array $body): void {
     http_response_code($code);
     echo json_encode($body, JSON_UNESCAPED_UNICODE);
@@ -29,13 +82,11 @@ function fail(int $code, string $message): void {
 
 $configFile = __DIR__ . '/mail-config.php';
 if (!is_file($configFile)) {
-    fail(500, 'The form is temporarily unavailable. Please email us at support@greenmedltduk.com.');
+    fail(500, t('unavailable'));
 }
 require $configFile;
 require __DIR__ . '/mailer.php';
 require __DIR__ . '/mail-templates.php';
-
-const FALLBACK_CONTACT = 'Please try again, or email us directly at support@greenmedltduk.com.';
 
 /* ── 1. Method + CORS ──────────────────────────────────────────────── */
 
@@ -43,7 +94,7 @@ $origin  = $_SERVER['HTTP_ORIGIN'] ?? '';
 $allowed = defined('ALLOWED_ORIGINS') ? ALLOWED_ORIGINS : [SITE_URL];
 if ($origin !== '') {
     if (!in_array($origin, $allowed, true)) {
-        fail(403, 'Requests from this origin are not allowed.');
+        fail(403, t('origin'));
     }
     header('Access-Control-Allow-Origin: ' . $origin);
     header('Vary: Origin');
@@ -58,7 +109,7 @@ if ($method === 'OPTIONS') {
 }
 if ($method !== 'POST') {
     header('Allow: POST');
-    fail(405, 'Method not allowed.');
+    fail(405, t('method'));
 }
 
 /* ── 2. Rate limit: 5 requests / 10 minutes / IP ───────────────────── */
@@ -101,7 +152,7 @@ function rate_limit_allows(string $ip, int $max = 5, int $window = 600): bool {
 
 if (!rate_limit_allows($_SERVER['REMOTE_ADDR'] ?? '0.0.0.0')) {
     header('Retry-After: 600');
-    fail(429, 'Too many requests. Please wait a few minutes and try again.');
+    fail(429, t('rate'));
 }
 
 /* ── 3. Parse JSON body ────────────────────────────────────────────── */
@@ -109,7 +160,7 @@ if (!rate_limit_allows($_SERVER['REMOTE_ADDR'] ?? '0.0.0.0')) {
 $raw = (string) file_get_contents('php://input', false, null, 0, 100000);
 $in  = json_decode($raw, true);
 if (!is_array($in)) {
-    fail(400, 'Invalid request.');
+    fail(400, t('invalid'));
 }
 
 // Honeypot: invisible field, only bots fill it. Pretend success, send nothing.
@@ -197,7 +248,7 @@ $FORMS = [
 
 $formKey = is_string($in['_form'] ?? null) ? $in['_form'] : '';
 if (!isset($FORMS[$formKey])) {
-    fail(400, 'Unknown form.');
+    fail(400, t('unknown_form'));
 }
 $form = $FORMS[$formKey];
 
@@ -247,7 +298,7 @@ foreach ($form['fields'] as $key => [$label, $type, $required, $max]) {
 
     if ($type === 'consent') {
         $ok = $rawVal === true || in_array(strtolower((string) (is_scalar($rawVal) ? $rawVal : '')), ['on', '1', 'true', 'yes'], true);
-        if ($required && !$ok) $errors[$key] = 'Please accept the Privacy Policy to continue.';
+        if ($required && !$ok) $errors[$key] = t('consent');
         $values[$key] = $ok;
         continue;
     }
@@ -257,33 +308,33 @@ foreach ($form['fields'] as $key => [$label, $type, $required, $max]) {
     $val = $type === 'textarea' ? clean_multiline($rawVal) : clean_line($rawVal);
 
     if ($val === '') {
-        if ($required) $errors[$key] = ($type === 'email' ? 'Please enter your email address.' : ($type === 'key' ? 'Please select an option.' : 'This field is required.'));
+        if ($required) $errors[$key] = t($type === 'email' ? 'email_req' : ($type === 'key' ? 'select' : 'required'));
         $values[$key] = '';
         continue;
     }
     if (str_len($val) > $max) {
-        $errors[$key] = $label . ' must be at most ' . $max . ' characters.';
+        $errors[$key] = t('max_len', ['{max}' => (string) $max]);
         continue;
     }
 
     switch ($type) {
         case 'email':
-            if (!filter_var($val, FILTER_VALIDATE_EMAIL)) $errors[$key] = 'Please enter a valid email address.';
+            if (!filter_var($val, FILTER_VALIDATE_EMAIL)) $errors[$key] = t('email');
             break;
         case 'phone':
             $digits = preg_replace('/\D/', '', $val);
             if (!preg_match('~^[0-9+\s().\-/]+$~', $val) || strlen($digits) < 10 || strlen($digits) > 15) {
-                $errors[$key] = 'Please enter a valid phone number (10–15 digits).';
+                $errors[$key] = t('phone');
             }
             break;
         case 'name':
-            if (contains_link($val)) $errors[$key] = $label . ' must not contain links or web addresses.';
+            if (contains_link($val)) $errors[$key] = t('link');
             break;
         case 'product':
-            if (contains_link($val)) $errors[$key] = 'Invalid product reference.';
+            if (contains_link($val)) $errors[$key] = t('product');
             break;
         case 'key':
-            if (!isset($form['subjects'][$val])) $errors[$key] = 'Please select a valid topic.';
+            if (!isset($form['subjects'][$val])) $errors[$key] = t('topic');
             break;
     }
     $values[$key] = $val;
@@ -293,7 +344,7 @@ if ($errors) {
     // Field-keyed so the page can show each message under its own field.
     respond(422, [
         'status'  => 'error',
-        'message' => 'Please check the highlighted fields.',
+        'message' => t('check_fields'),
         'fields'  => $errors,
     ]);
 }
@@ -318,6 +369,7 @@ foreach ($form['fields'] as $key => [$label, $type]) {
     $fieldRows[$label] = $v;
 }
 $fieldRows['Privacy consent'] = 'Given';
+if ($LANG === 'ru') $fieldRows['Site language'] = 'Russian (/ru)';
 
 $data = [
     'form_label'    => $form['label'],
@@ -328,7 +380,10 @@ $data = [
     'fields'        => $fieldRows,
     'message_label' => $form['message'][1],
     'message'       => $values[$form['message'][0]] ?? '',
-    'submitted_at'  => date('j F Y, H:i') . ' (UK time)',
+    'submitted_at'  => gm_format_date('en'),        // team email (English)
+    'submitted_local' => gm_format_date($LANG),    // confirmation email
+    'subject_key'   => $values['subject'] ?? '',
+    'lang'          => $LANG,
 ];
 
 $teamFn    = 'build_' . $formKey . '_team_email';
@@ -345,14 +400,14 @@ $teamSent = smtp_send(
 );
 
 if (!$teamSent) {
-    fail(502, 'Sorry — your message could not be sent right now. ' . FALLBACK_CONTACT);
+    fail(502, t('send_failed'));
 }
 
 // Confirmation to the visitor; failure here must not break the form.
 smtp_send(
     $email,
     $name,
-    'We have received your ' . ($formKey === 'quote' ? 'quote request' : ($formKey === 'proposal' ? 'proposal' : 'message')) . ' — Green Med Ltd.',
+    gm_confirmation_subject($formKey, $LANG),
     $confirmFn($data)
 );
 
